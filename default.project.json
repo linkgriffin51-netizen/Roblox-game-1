@@ -8,21 +8,12 @@
       },
       "Remotes": {
         "$className": "Folder",
-        "Fire": {
-          "$className": "RemoteEvent"
-        },
-        "Reload": {
-          "$className": "RemoteEvent"
-        },
-        "Grapple": {
-          "$className": "RemoteEvent"
-        },
         "Crouch": {
           "$className": "RemoteEvent"
+        },
+        "Travel": {
+          "$className": "RemoteEvent"
         }
-      },
-      "Auras": {
-        "$path": "assets/auras"
       },
       "Animations": {
         "$path": "assets/animations"
@@ -31,14 +22,6 @@
     "ServerScriptService": {
       "Server": {
         "$path": "src/server"
-      }
-    },
-    "ServerStorage": {
-      "Vehicles": {
-        "$path": "assets/vehicles"
-      },
-      "Characters": {
-        "$path": "assets/characters"
       }
     },
     "StarterPlayer": {

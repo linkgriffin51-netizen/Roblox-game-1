@@ -1,5 +1,4 @@
--- Hold Shift (or L2 on a controller) to sprint.
--- Press C (or Circle / B on a controller) to crouch or stand back up.
+-- Hold Shift to sprint. Press C to crouch or stand back up.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -52,11 +51,9 @@ end
 local SPRINT_KEYS = {
 	[Enum.KeyCode.LeftShift] = true,
 	[Enum.KeyCode.RightShift] = true,
-	[Enum.KeyCode.ButtonL2] = true, -- left trigger
 }
 local CROUCH_KEYS = {
 	[Enum.KeyCode.C] = true,
-	[Enum.KeyCode.ButtonB] = true, -- Circle on PlayStation, B on Xbox
 }
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)

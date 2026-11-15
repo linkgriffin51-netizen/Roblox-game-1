@@ -1,36 +1,36 @@
 # roblox-game-1
 
-A first-person shooter set in a concrete compound, synced into Roblox Studio with [Rojo](https://rojo.space).
+A first-person dreamcore exploration game: a handful of quiet, liminal worlds joined by glowing
+doorways. Synced into Roblox Studio with [Rojo](https://rojo.space).
 
 ## Sync into Studio
 1. In Terminal, in this folder, run: `rojo serve`
 2. In Roblox Studio, open your place, open the Rojo plugin, and click **Connect**.
 
 ## Controls
-| Action | Keyboard / mouse | PS5 controller |
-| --- | --- | --- |
-| Shoot / use item | Click (hold for rifle) | R2 |
-| Switch item | 1 / 2 / 3 | L1 / R1 |
-| Sprint | Shift (hold) | L2 (hold) |
-| Crouch / stand | C | Circle |
-| Reload | R | Square |
-| Jump / let go of grapple | Space | Cross |
-| Get in a van (tool put away) | Click the van, or E | Square at the prompt |
-| Drive | W / A / S / D | Left stick |
+- **W / A / S / D** and mouse: walk and look.
+- **Shift (hold)**: sprint. **C**: crouch / stand. **Space**: jump.
+- Walk into a glowing doorway to travel to another world.
+
+## The worlds
+- **The Meadow** (start): an endless grassy plain with doors standing in the grass. It loops, so you can never reach the edge.
+- **The Playrooms**: an empty indoor play space with slides, a ball pit and a long corridor of arches.
+- **The Skyway**: a swerving glass tunnel through the clouds, with grass underfoot and bubbles in the air.
+- **The Blooming Line**: a station at golden hour, and a train with a meadow growing inside it.
 
 ## What's in it
-- `src/shared/Config.luau`: every number worth tweaking (damage, speeds, which walk cycle, and so on).
-- `src/server/Map.server.luau` + `MapBuilder.luau`: clears Workspace, then builds the map.
-- `src/server/Characters.server.luau`: spawns players as classic (R6) avatars with 100 health.
-- `src/server/Weapons.server.luau`: Rifle, Grapple and Med Kit.
-- `src/server/Enemies.server.luau`: enemy soldiers that patrol, spot players and shoot back.
-- `src/server/Combat.luau` + `ToolFactory.luau`: shooting and tool models shared by players and enemies.
-- `src/server/Vehicles.server.luau`: drivable vans next to each spawn.
-- `src/server/Stats.server.luau`: Kills / Deaths leaderboard.
-- `src/server/Aura.server.luau`: the aura every player wears.
-- `src/client/FirstPerson.client.luau`: first-person camera, walking bob, and the gun drawn in front of you.
-- `src/client/`: also controls, the walk animation player, and the on-screen health and ammo display.
-- `assets/`: models and animations brought in from the Creator Store (checked for hidden scripts first).
+- `src/shared/Worlds.luau`: the list of worlds, with each one's name, position, and light / fog / colour settings.
+- `src/shared/Config.luau`: movement and camera numbers.
+- `src/server/worlds/`: one file per world that builds it out of parts, plus `Kit.luau` (shared building blocks).
+- `src/server/Map.server.luau`: clears Workspace, builds the worlds, and runs the doorways.
+- `src/server/Characters.server.luau`: spawns players as classic (R6) avatars.
+- `src/client/Atmosphere.client.luau`: per-world lighting, the world title, and the white fade between worlds.
+- `src/client/`: also first-person camera bob, sprint / crouch, and the walk animation player.
+
+## Adding a world
+1. Add an entry to `Worlds.List` in `src/shared/Worlds.luau` (pick an Origin at least 3000 studs from the others).
+2. Add `src/server/worlds/<Name>.luau` that builds it and returns where players arrive.
+3. Put a `Kit.portal(...)` to it in another world.
 
 ## Workspace is a scratch area
 When the game starts, everything left in **Workspace** is removed, so you can drop assets there to look at

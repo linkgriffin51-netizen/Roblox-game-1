@@ -1,6 +1,6 @@
--- Spawns players. Everyone gets a classic blocky (R6) version of their avatar,
--- because the walk animations and crouching are made for that body type.
-local Debris = game:GetService("Debris")
+-- Spawns players in the starting world. Everyone gets a classic blocky (R6)
+-- version of their avatar, because the walk animations and crouching are made
+-- for that body type.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -59,18 +59,7 @@ local function setupCharacter(player: Player, character: Model)
 	humanoid.Health = cfg.MaxHealth
 	humanoid.WalkSpeed = Config.Movement.WalkSpeed
 
-	if not cfg.HealthRegen then
-		local regen = character:FindFirstChild("Health")
-		if regen and regen:IsA("BaseScript") then
-			regen:Destroy()
-		end
-		-- The regen script can be added a moment after spawning.
-		character.ChildAdded:Connect(function(child)
-			if child.Name == "Health" and child:IsA("BaseScript") then
-				task.defer(child.Destroy, child)
-			end
-		end)
-	end
+	humanoid.MaxSlopeAngle = cfg.MaxSlopeAngle -- steeper surfaces (the slides) make you slide
 
 	Crouch.remember(character)
 	character:SetAttribute("Crouching", false)
@@ -123,10 +112,6 @@ function spawnCharacter(player: Player)
 	local pad = spawnPads[math.random(1, #spawnPads)]
 	character:PivotTo(CFrame.new(pad.Position + Vector3.new(0, 5, 0)) * CFrame.Angles(0, math.random() * math.pi * 2, 0))
 
-	local shield = Instance.new("ForceField")
-	shield.Parent = character
-	Debris:AddItem(shield, cfg.SpawnProtection)
-
 	player.Character = character
 	character.Parent = workspace
 	setupCharacter(player, character)
@@ -149,7 +134,7 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 -- Crouching: the player's own script crouches instantly; we repeat it here so
--- everyone else sees it and so bullets hit the crouched body.
+-- everyone else sees it.
 CrouchEvent.OnServerEvent:Connect(function(player: Player, crouched: any)
 	local character = player.Character
 	if typeof(crouched) ~= "boolean" or not character then
