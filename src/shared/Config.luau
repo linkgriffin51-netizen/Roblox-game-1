@@ -10,8 +10,8 @@ Config.Player = {
 
 Config.Movement = {
 	WalkSpeed = 16,
-	SprintSpeed = 26, -- hold Shift
-	CrouchSpeed = 8, -- press C to crouch / stand
+	SprintSpeed = 26, -- hold Shift, or tap Run on a phone
+	CrouchSpeed = 8, -- press C, or tap Crouch on a phone
 	CrouchDrop = 1.2, -- how many studs lower you get when crouched
 	-- Walk cycles from the animation pack: "Walk1", "Walk2", "Walk3", "Walk4".
 	WalkAnimation = "Walk3",
@@ -26,6 +26,13 @@ Config.Camera = {
 	BobHeight = 0.35, -- how far the view dips with each step (studs)
 	BobSway = 0.08, -- how far the view sways side to side
 	BobFrequency = 0.4, -- higher = quicker steps
+}
+
+-- Phones and tablets get lighter graphics so the game runs smoothly.
+Config.Mobile = {
+	SimpleGlass = true, -- swap shiny glass for plain see-through panels
+	Bloom = 0.5, -- glow strength compared with computers (1 = same)
+	FogEnd = 0.8, -- how far you can see compared with computers (1 = same)
 }
 
 -- When the game starts, everything you left in Workspace is removed, so

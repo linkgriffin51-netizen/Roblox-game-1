@@ -8,9 +8,17 @@ doorways. Synced into Roblox Studio with [Rojo](https://rojo.space).
 2. In Roblox Studio, open your place, open the Rojo plugin, and click **Connect**.
 
 ## Controls
-- **W / A / S / D** and mouse: walk and look.
-- **Shift (hold)**: sprint. **C**: crouch / stand. **Space**: jump.
-- Walk into a glowing doorway to travel to another world.
+Built for phones first; keyboard and mouse also work.
+
+| Action | Phone / tablet | Keyboard |
+| --- | --- | --- |
+| Walk | Left thumbstick | W / A / S / D |
+| Look | Drag the screen | Mouse |
+| Jump | Jump button | Space |
+| Run | Tap **Run** (on/off; stops when you stand still) | Hold Shift |
+| Crouch | Tap **Crouch** (on/off) | C |
+
+Walk into a glowing doorway to travel to another world.
 
 ## The worlds
 - **The Meadow** (start): an endless grassy plain with doors standing in the grass. It loops, so you can never reach the edge.

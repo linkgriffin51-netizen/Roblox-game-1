@@ -92,7 +92,7 @@ return function(Kit, Worlds, parent: Instance, _terrain: Terrain?)
 	for _, wall in { { 0, 15, 32, 1.5 }, { 0, -15, 32, 1.5 }, { 15, 0, 1.5, 30 }, { -15, 0, 1.5, 30 } } do
 		Kit.part(pit, "Rim", Vector3.new(wall[3], 3.5, wall[4]), CFrame.new(at(px + wall[1], 1.75, pz + wall[2])), PASTELS[5])
 	end
-	for _ = 1, 110 do
+	for _ = 1, 60 do
 		local ball = Kit.ball(pit, "Ball", rng.number(1.8, 2.6), at(px + rng.number(-12, 12), rng.number(1.5, 7), pz + rng.number(-12, 12)), rng.pick(PASTELS))
 		ball.Anchored = false -- these roll around when you wade through them
 	end

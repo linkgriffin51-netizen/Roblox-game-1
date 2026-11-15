@@ -74,7 +74,7 @@ return function(Kit, Worlds, parent: Instance, _terrain: Terrain?)
 	---------------------------------------------------------------------------
 	local function flower(parentFolder: Instance, base: Vector3)
 		local height = rng.number(0.8, 3.4)
-		Kit.ghost(Kit.pillar(parentFolder, "Stem", height, 0.22, base, Color3.fromRGB(80, 160, 70)))
+		Kit.ghost(Kit.pillar(parentFolder, "Stem", height, 0.22, base, Color3.fromRGB(80, 160, 70))).CastShadow = false
 		local bloom = Kit.ghost(Kit.ball(parentFolder, "Bloom", rng.number(0.7, 1.5), base + Vector3.new(0, height + 0.3, 0), rng.pick(BLOOMS)))
 		bloom.CastShadow = false
 		local heart = Kit.ghost(Kit.ball(parentFolder, "Heart", 0.4, base + Vector3.new(0, height + 0.75, 0), Color3.fromRGB(255, 236, 150)))
@@ -186,7 +186,7 @@ return function(Kit, Worlds, parent: Instance, _terrain: Terrain?)
 
 		-- The meadow growing inside.
 		local flowers = Kit.folder(car, "Flowers")
-		for _ = 1, 55 do
+		for _ = 1, 40 do
 			flower(flowers, at(cx + rng.number(-26, 26), FLOOR, TRACK_Z + rng.number(-4.6, 4.8)))
 		end
 		-- A few spilling out of the doors onto the platform.
