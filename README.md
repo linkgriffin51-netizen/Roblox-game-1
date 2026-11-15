@@ -1,6 +1,6 @@
 # roblox-game-1
 
-A third-person shooter set in a concrete compound, synced into Roblox Studio with [Rojo](https://rojo.space).
+A first-person shooter set in a concrete compound, synced into Roblox Studio with [Rojo](https://rojo.space).
 
 ## Sync into Studio
 1. In Terminal, in this folder, run: `rojo serve`
@@ -28,7 +28,8 @@ A third-person shooter set in a concrete compound, synced into Roblox Studio wit
 - `src/server/Vehicles.server.luau`: drivable vans next to each spawn.
 - `src/server/Stats.server.luau`: Kills / Deaths leaderboard.
 - `src/server/Aura.server.luau`: the aura every player wears.
-- `src/client/`: controls, the walk animation player, and the on-screen health and ammo display.
+- `src/client/FirstPerson.client.luau`: first-person camera, walking bob, and the gun drawn in front of you.
+- `src/client/`: also controls, the walk animation player, and the on-screen health and ammo display.
 - `assets/`: models and animations brought in from the Creator Store (checked for hidden scripts first).
 
 ## Workspace is a scratch area

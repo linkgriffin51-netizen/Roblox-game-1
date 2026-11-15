@@ -21,6 +21,16 @@ Config.Movement = {
 	SprintAnimationSpeed = 1.25,
 }
 
+Config.Camera = {
+	FirstPerson = true, -- set to false to go back to the zoomable third-person camera
+	FieldOfView = 80, -- how wide you can see (Roblox's default is 70)
+	BobHeight = 0.35, -- how far the view dips with each step (studs)
+	BobSway = 0.08, -- how far the view sways side to side
+	BobFrequency = 0.4, -- higher = quicker steps
+	GunBob = 0.6, -- how much extra the gun bobs compared with the view
+	GunSway = 1, -- how much the gun lags behind when you turn
+}
+
 Config.Rifle = {
 	ToolName = "Rifle",
 	Damage = 18, -- 100 health, so 6 body shots to eliminate

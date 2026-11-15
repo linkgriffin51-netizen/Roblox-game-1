@@ -47,6 +47,7 @@ local function fireLoop(tool: Tool)
 	while firing and equippedRifle == tool and tool.Parent == player.Character do
 		if not tool:GetAttribute("Reloading") then
 			FireEvent:FireServer(aimPoint())
+			player:SetAttribute("LastShotAt", os.clock()) -- the first-person gun kicks back
 		end
 		task.wait(rifleCfg.FireCooldown)
 	end
@@ -63,7 +64,6 @@ local function hookRifle(tool: Tool)
 	end)
 	tool.Equipped:Connect(function()
 		equippedRifle = tool
-		mouse.Icon = "rbxasset://textures/GunCursor.png"
 	end)
 	tool.Unequipped:Connect(function()
 		firing = false

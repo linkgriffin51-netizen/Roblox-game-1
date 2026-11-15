@@ -132,9 +132,16 @@ function spawnCharacter(player: Player)
 	setupCharacter(player, character)
 end
 
-Players.PlayerAdded:Connect(spawnCharacter)
+local function onPlayerAdded(player: Player)
+	if Config.Camera.FirstPerson then
+		player.CameraMode = Enum.CameraMode.LockFirstPerson
+	end
+	spawnCharacter(player)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in Players:GetPlayers() do
-	task.spawn(spawnCharacter, player)
+	task.spawn(onPlayerAdded, player)
 end
 
 Players.PlayerRemoving:Connect(function(player)

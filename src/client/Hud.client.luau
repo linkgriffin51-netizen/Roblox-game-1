@@ -1,5 +1,5 @@
 -- On-screen display: health bar (bottom left), ammo / tool status (bottom
--- right), a crosshair when playing with a controller, and a controls reminder.
+-- right), a crosshair, and a controls reminder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -162,7 +162,8 @@ RunService.RenderStepped:Connect(function()
 	-- Whatever is in your hand
 	local tool = character and character:FindFirstChildOfClass("Tool")
 	local aimingTool = tool ~= nil and (tool.Name == Config.Rifle.ToolName or tool.Name == Config.Grapple.ToolName)
-	crosshair.Visible = aimingTool and Input.usingGamepad()
+	-- In first person everyone aims at the centre; otherwise only controllers do.
+	crosshair.Visible = aimingTool and (Config.Camera.FirstPerson or Input.usingGamepad())
 	if not tool then
 		statusLabel.Text = ""
 	elseif tool.Name == Config.Rifle.ToolName then
