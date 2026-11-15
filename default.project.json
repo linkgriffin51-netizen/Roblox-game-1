@@ -14,6 +14,12 @@
         },
         "Travel": {
           "$className": "RemoteEvent"
+        },
+        "CoffeeDrink": {
+          "$className": "RemoteEvent"
+        },
+        "CoffeeThrow": {
+          "$className": "RemoteEvent"
         }
       },
       "Animations": {

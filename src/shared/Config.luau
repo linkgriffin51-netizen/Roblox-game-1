@@ -28,6 +28,27 @@ Config.Camera = {
 	BobFrequency = 0.4, -- higher = quicker steps
 }
 
+-- The iced coffee in everyone's hotbar.
+--   Tap (or click): take a sip.
+--   Hold, look where you want it to go, then let go: throw it.
+Config.Coffee = {
+	ToolName = "Coffee",
+	Sips = 4, -- sips in a full cup
+	HoldTime = 0.25, -- seconds you must hold before it switches from sipping to aiming
+	ThrowSpeed = 55, -- studs per second when it leaves your hand
+	ThrowLift = 0.35, -- how much the throw angles upward, on top of where you look
+	RefillTime = 5, -- seconds after throwing before you get a new cup
+	-- Spilling
+	SplashOnLanding = 0.35, -- share of the coffee that splashes out the moment the lid pops
+	PourRate = 1.1, -- how fast it pours out when the cup is on its side (cups per second)
+	DropsPerCup = 40, -- how many drops a full cup makes (fewer = lighter on phones)
+	MaxDrops = 120, -- most drops in the air at once, per player
+	MaxPuddles = 50, -- oldest puddles fade out beyond this
+	PuddleLifetime = 40, -- seconds before a puddle dries up
+	MaxPuddleSize = 7, -- studs across
+	CleanupTime = 15, -- seconds after a cup is empty before the cup and lid fade away
+}
+
 -- How the dandelions in the train move.
 Config.Flowers = {
 	WindAngle = 3, -- degrees the stems sway in the breeze

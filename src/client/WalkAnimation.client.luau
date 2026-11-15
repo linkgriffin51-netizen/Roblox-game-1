@@ -81,11 +81,32 @@ local function update(character: Model, dt: number)
 	state.phase = (state.phase + dt * rate / clip.length) % 1
 	local time = state.phase * clip.length
 
+	local holdingTool = character:FindFirstChildOfClass("Tool") ~= nil
 	for partName, motor in state.motors do
-		local pose = KeyframeAnimation.sample(clip, partName, time)
-		if pose then
-			motor.Transform = motor.Transform:Lerp(pose, state.weight)
+		-- Leave the arm that's holding something (like the coffee) alone.
+		if not (holdingTool and partName == "Right Arm") then
+			local pose = KeyframeAnimation.sample(clip, partName, time)
+			if pose then
+				motor.Transform = motor.Transform:Lerp(pose, state.weight)
+			end
 		end
+	end
+end
+
+-- Taking a sip: raise the cup arm up toward the face.
+local DRINK_RAISE = math.rad(50)
+local drinkBlend: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local function updateDrinking(character: Model, dt: number)
+	local target = if character:GetAttribute("Drinking") then 1 else 0
+	local blend = drinkBlend[character] or 0
+	blend += (target - blend) * math.min(1, dt * 8)
+	drinkBlend[character] = blend
+	if blend < 0.01 then
+		return
+	end
+	local motor = getState(character).motors["Right Arm"]
+	if motor then
+		motor.Transform = motor.Transform * CFrame.Angles(0, 0, DRINK_RAISE * blend)
 	end
 end
 
@@ -95,6 +116,7 @@ RunService.Stepped:Connect(function(_, dt)
 		local character = player.Character
 		if character and character.Parent then
 			update(character, dt)
+			updateDrinking(character, dt)
 		end
 	end
 end)

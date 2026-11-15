@@ -17,6 +17,8 @@ Built for phones first; keyboard and mouse also work.
 | Jump | Jump button | Space |
 | Run | Tap **Run** (on/off; stops when you stand still) | Hold Shift |
 | Crouch | Tap **Crouch** (on/off) | C |
+| Sip coffee | Tap the screen (coffee in hand) | Click |
+| Throw coffee | Hold, look where to throw, let go | Hold click, aim, release |
 
 Walk into a glowing doorway to travel to another world.
 
@@ -32,6 +34,8 @@ Walk into a glowing doorway to travel to another world.
 - `src/server/worlds/`: one file per world that builds it out of parts, plus `Kit.luau` (shared building blocks).
 - `src/server/Map.server.luau`: clears Workspace, builds the worlds, and runs the doorways.
 - `src/server/Characters.server.luau`: spawns players as classic (R6) avatars.
+- `src/server/Coffee.server.luau` + `src/shared/CoffeeCup.luau`: the iced coffee item, sips, throwing, the lid popping and pouring.
+- `src/client/Coffee.client.luau`: tap / hold controls, the cup in front of the camera, the aiming arc, and spilled-coffee drops and puddles.
 - `src/client/Flowers.client.luau`: makes the dandelion stems sway and bend when you walk through them.
 - `src/client/Atmosphere.client.luau`: per-world lighting, the world title, and the white fade between worlds.
 - `src/client/`: also first-person camera bob, sprint / crouch, and the walk animation player.
