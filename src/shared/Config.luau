@@ -1,19 +1,56 @@
 -- Game settings. Change numbers here to tune the game.
 local Config = {}
 
-Config.Blaster = {
-	ToolName = "Blaster",
-	Damage = 25, -- 100 health, so 4 body shots to eliminate
-	HeadshotMultiplier = 2, -- headshots do 50
-	FireCooldown = 0.2, -- seconds between shots
-	MagSize = 12,
-	ReloadTime = 1.5, -- seconds
-	Range = 400, -- studs
-	TracerColor = Color3.fromRGB(255, 220, 90),
-	TracerLifetime = 0.06, -- seconds the bullet line stays visible
+Config.Player = {
+	MaxHealth = 100,
+	HealthRegen = false, -- no automatic healing; use the Med Kit
+	SpawnProtection = 3, -- seconds of force field after spawning
+	RespawnTime = 3, -- seconds after dying
+	ForceR6 = true, -- classic blocky avatars; the walk animations only work on these
 }
 
-Config.SpawnProtection = 3 -- seconds of force field after spawning
+Config.Movement = {
+	WalkSpeed = 16,
+	SprintSpeed = 26, -- hold Shift
+	CrouchSpeed = 8, -- press C to crouch / stand
+	CrouchDrop = 1.2, -- how many studs lower you get when crouched
+	-- Walk cycles from the animation pack: "Walk1", "Walk2", "Walk3", "Walk4".
+	WalkAnimation = "Walk3",
+	SprintAnimation = "Walk4",
+	WalkAnimationSpeed = 1, -- 1 = normal, higher = faster steps
+	SprintAnimationSpeed = 1.25,
+}
+
+Config.Rifle = {
+	ToolName = "Rifle",
+	Damage = 18, -- 100 health, so 6 body shots to eliminate
+	HeadshotMultiplier = 1.5, -- headshots do 27 (4 shots)
+	FireCooldown = 0.11, -- seconds between shots; hold the mouse button to keep firing
+	MagSize = 30,
+	ReloadTime = 2, -- seconds
+	Range = 500, -- studs
+	TracerColor = Color3.fromRGB(255, 220, 90),
+	TracerLifetime = 0.05, -- seconds the bullet line stays visible
+}
+
+Config.Grapple = {
+	ToolName = "Grapple",
+	Range = 160, -- how far the hook can reach
+	PullSpeed = 95, -- studs per second
+	StopDistance = 6, -- lets go when you're this close to the hook
+	MaxTime = 3, -- seconds before it lets go on its own
+	Cooldown = 2.5, -- seconds between uses
+}
+
+Config.MedKit = {
+	ToolName = "Med Kit",
+	HealAmount = 60, -- one use per life
+}
+
+Config.Dummies = {
+	Health = 100,
+	RespawnTime = 5, -- seconds until a destroyed dummy comes back
+}
 
 -- Aura every player wears. Options (in ReplicatedStorage > Auras):
 -- "Aura_RedHeartFire", "Aura_BlazingPinkHeart". Set to nil for no aura.
@@ -28,7 +65,15 @@ Config.Vehicle = {
 	Coasting = 25, -- how fast it slows when you let go
 	TurnRate = 1.6, -- how sharp it turns
 	ClickDistance = 20, -- how close you must be to click and get in
-	SpawnOffset = 14, -- how far from the spawn pad the van parks
+	SpawnOffset = 16, -- how far from the spawn pad the van parks
+}
+
+-- When the game starts, everything you left in Workspace is removed, so
+-- Workspace can be used as a place to look at assets while editing.
+-- Anything inside a Workspace folder named "Keep" stays in the game.
+Config.Workspace = {
+	CleanOnStart = true,
+	KeepFolderName = "Keep",
 }
 
 return Config

@@ -13,10 +13,19 @@
         },
         "Reload": {
           "$className": "RemoteEvent"
+        },
+        "Grapple": {
+          "$className": "RemoteEvent"
+        },
+        "Crouch": {
+          "$className": "RemoteEvent"
         }
       },
       "Auras": {
         "$path": "assets/auras"
+      },
+      "Animations": {
+        "$path": "assets/animations"
       }
     },
     "ServerScriptService": {
@@ -24,16 +33,22 @@
         "$path": "src/server"
       }
     },
+    "ServerStorage": {
+      "Vehicles": {
+        "$path": "assets/vehicles"
+      },
+      "Characters": {
+        "$path": "assets/characters"
+      }
+    },
     "StarterPlayer": {
+      "$properties": {
+        "EnableMouseLockOption": false
+      },
       "StarterPlayerScripts": {
         "Client": {
           "$path": "src/client"
         }
-      }
-    },
-    "ServerStorage": {
-      "Vehicles": {
-        "$path": "assets/vehicles"
       }
     }
   }

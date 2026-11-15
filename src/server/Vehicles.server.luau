@@ -1,5 +1,5 @@
 -- Parks a van next to every spawn point. Click a van while standing near it
--- (and not holding your Blaster) to get in and drive.
+-- (and not holding a weapon or tool) to get in and drive.
 -- Controls: W/S or Up/Down to drive, A/D or Left/Right to steer, Space to get out.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -37,8 +37,8 @@ local function getBounds(model: Model): (Vector3, Vector3)
 	return minV, maxV
 end
 
-local function holdingBlaster(character: Model): boolean
-	return character:FindFirstChild(Config.Blaster.ToolName) ~= nil
+local function holdingTool(character: Model): boolean
+	return character:FindFirstChildOfClass("Tool") ~= nil
 end
 
 local function buildVan(targetPosition: Vector3, forward: Vector3): Car
@@ -143,7 +143,7 @@ local function buildVan(targetPosition: Vector3, forward: Vector3): Car
 		if not character or not humanoid or humanoid.Health <= 0 then
 			return
 		end
-		if seat.Occupant or holdingBlaster(character) then
+		if seat.Occupant or holdingTool(character) then
 			return
 		end
 		seat:Sit(humanoid)

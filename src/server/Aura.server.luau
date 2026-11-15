@@ -17,6 +17,16 @@ local function removeAura(character: Model)
 	end
 end
 
+-- Aura models are built for the newer 15-part body. On classic 6-part
+-- characters, each effect goes on the closest matching part instead.
+local CLASSIC_PART = {
+	UpperTorso = "Torso",
+	LeftLowerArm = "Left Arm",
+	RightLowerArm = "Right Arm",
+	LeftLowerLeg = "Left Leg",
+	RightLowerLeg = "Right Leg",
+}
+
 local function applyAura(character: Model, auraName: string)
 	local aura = Auras:FindFirstChild(auraName)
 	if not aura then
@@ -26,6 +36,9 @@ local function applyAura(character: Model, auraName: string)
 	removeAura(character)
 	for _, auraPart in aura:GetChildren() do
 		local bodyPart = character:FindFirstChild(auraPart.Name)
+		if not bodyPart and CLASSIC_PART[auraPart.Name] then
+			bodyPart = character:FindFirstChild(CLASSIC_PART[auraPart.Name])
+		end
 		if auraPart:IsA("BasePart") and bodyPart and bodyPart:IsA("BasePart") then
 			for _, effect in auraPart:GetChildren() do
 				local copy = effect:Clone()
@@ -41,12 +54,13 @@ local function onCharacterAdded(player: Player, character: Model)
 	if not auraName then
 		return
 	end
-	-- Wait for the avatar to finish loading, because loading can swap out body parts.
+	-- Give the character a moment to finish loading into the world.
 	local start = os.clock()
-	while not player:HasAppearanceLoaded() and os.clock() - start < 5 do
+	while (not character:IsDescendantOf(workspace) or not character:FindFirstChild("Head")) and os.clock() - start < 5 do
 		task.wait(0.1)
 	end
-	if character.Parent then
+	task.wait(0.5)
+	if character:IsDescendantOf(workspace) and player.Character == character then
 		applyAura(character, auraName)
 	end
 end

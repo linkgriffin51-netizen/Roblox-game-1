@@ -1,8 +1,5 @@
--- Leaderboard (Kills, Deaths, Courses) and spawn protection.
+-- Leaderboard: Kills and Deaths.
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local Config = require(ReplicatedStorage.Shared.Config)
 
 local function addStat(player: Player, statName: string, amount: number)
 	local leaderstats = player:FindFirstChild("leaderstats")
@@ -27,7 +24,7 @@ end
 local function onPlayerAdded(player: Player)
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats" -- this exact name makes Roblox show the scoreboard
-	for _, name in { "Kills", "Deaths", "Courses" } do
+	for _, name in { "Kills", "Deaths" } do
 		local value = Instance.new("IntValue")
 		value.Name = name
 		value.Parent = leaderstats
@@ -46,14 +43,3 @@ Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in Players:GetPlayers() do
 	onPlayerAdded(player)
 end
-
--- Shorter spawn force field on every SpawnLocation, including ones added later.
-local function setupSpawn(instance: Instance)
-	if instance:IsA("SpawnLocation") then
-		instance.Duration = Config.SpawnProtection
-	end
-end
-for _, instance in workspace:GetDescendants() do
-	setupSpawn(instance)
-end
-workspace.DescendantAdded:Connect(setupSpawn)
