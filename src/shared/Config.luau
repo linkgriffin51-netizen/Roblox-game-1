@@ -15,4 +15,8 @@ Config.Blaster = {
 
 Config.SpawnProtection = 3 -- seconds of force field after spawning
 
+-- Aura every player wears. Options (in ReplicatedStorage > Auras):
+-- "Aura_RedHeartFire", "Aura_BlazingPinkHeart". Set to nil for no aura.
+Config.DefaultAura = "Aura_RedHeartFire"
+
 return Config
