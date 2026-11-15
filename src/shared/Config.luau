@@ -28,6 +28,17 @@ Config.Camera = {
 	BobFrequency = 0.4, -- higher = quicker steps
 }
 
+-- How the dandelions in the train move.
+Config.Flowers = {
+	WindAngle = 3, -- degrees the stems sway in the breeze
+	WindSpeed = 1.1, -- how quickly they sway
+	PushRadius = 3.2, -- how close you have to walk for a stem to bend away
+	PushAngle = 24, -- how far (degrees) a stem bends when you walk right through it
+	Stiffness = 40, -- how quickly a bent stem springs back
+	Damping = 6, -- lower = wobbles more before settling
+	UpdateDistance = 70, -- only animate flowers this close to the camera (saves battery)
+}
+
 -- Phones and tablets get lighter graphics so the game runs smoothly.
 Config.Mobile = {
 	SimpleGlass = true, -- swap shiny glass for plain see-through panels

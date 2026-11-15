@@ -115,4 +115,87 @@ function Kit.portal(parent: Instance, cframe: CFrame, destination: string, glow:
 	Kit.light(door, 22, 1.5, glow)
 end
 
+-------------------------------------------------------------------------------
+-- Dandelions (the imported 3D model)
+-------------------------------------------------------------------------------
+-- Each dandelion comes in two pieces: Leaves (stay still) and Stems (sway).
+export type DandelionVariant = {
+	name: string,
+	leaves: MeshPart,
+	stems: MeshPart,
+	height: number, -- original height, before scaling
+	leavesOffset: CFrame, -- where each piece sits relative to the root of the plant
+	stemsOffset: CFrame,
+}
+
+-- World-space box around a part, even if it's rotated.
+local function bounds(part: BasePart): (Vector3, Vector3)
+	local half = part.Size / 2
+	local low, high = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
+	for _, x in { -1, 1 } do
+		for _, y in { -1, 1 } do
+			for _, z in { -1, 1 } do
+				local corner = part.CFrame * Vector3.new(half.X * x, half.Y * y, half.Z * z)
+				low = Vector3.new(math.min(low.X, corner.X), math.min(low.Y, corner.Y), math.min(low.Z, corner.Z))
+				high = Vector3.new(math.max(high.X, corner.X), math.max(high.Y, corner.Y), math.max(high.Z, corner.Z))
+			end
+		end
+	end
+	return low, high
+end
+
+-- Finds the Leaves / Stems pairs inside the imported Dandelions model.
+function Kit.dandelionVariants(template: Instance): { DandelionVariant }?
+	local variants: { DandelionVariant } = {}
+	for _, leaves in template:GetDescendants() do
+		local base = if leaves:IsA("MeshPart") then string.match(leaves.Name, "^(.-)_Leaves$") else nil
+		local stems = base and template:FindFirstChild(base .. "_Stems", true)
+		if base and stems and stems:IsA("MeshPart") then
+			local leavesLow, leavesHigh = bounds(leaves :: MeshPart)
+			local stemsLow, stemsHigh = bounds(stems)
+			local ground = math.min(leavesLow.Y, stemsLow.Y)
+			-- The stems grow from the middle of the plant: that's where they bend from.
+			local stemsMiddle = (stemsLow + stemsHigh) / 2
+			local root = CFrame.new(stemsMiddle.X, ground, stemsMiddle.Z)
+			table.insert(variants, {
+				name = base,
+				leaves = leaves :: MeshPart,
+				stems = stems,
+				height = math.max(leavesHigh.Y, stemsHigh.Y) - ground,
+				leavesOffset = root:ToObjectSpace((leaves :: MeshPart).CFrame),
+				stemsOffset = root:ToObjectSpace(stems.CFrame),
+			})
+		end
+	end
+	table.sort(variants, function(a, b)
+		return a.name < b.name
+	end)
+	return if #variants > 0 then variants else nil
+end
+
+-- Places one dandelion with its root at `position`. `scale` = studs per original unit.
+function Kit.dandelion(parent: Instance, variant: DandelionVariant, position: Vector3, yaw: number, scale: number)
+	local root = CFrame.new(position) * CFrame.Angles(0, yaw, 0)
+	local function place(template: MeshPart, offset: CFrame): MeshPart
+		local part = template:Clone()
+		part.Size = template.Size * scale
+		part.CFrame = root * (CFrame.new(offset.Position * scale) * offset.Rotation)
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Parent = parent
+		return part
+	end
+	local leaves = place(variant.leaves, variant.leavesOffset)
+	leaves.CastShadow = true
+	local stems = place(variant.stems, variant.stemsOffset)
+	-- Stems move every frame, and moving shadows are expensive on phones.
+	stems.CastShadow = false
+	-- The player's own script reads these to make the stems sway and bend.
+	stems:SetAttribute("SwayRoot", root)
+	stems:SetAttribute("SwayOffset", root:ToObjectSpace(stems.CFrame))
+	stems:AddTag("SwayStem")
+end
+
 return Kit

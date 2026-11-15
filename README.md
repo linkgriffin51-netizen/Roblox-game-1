@@ -32,6 +32,7 @@ Walk into a glowing doorway to travel to another world.
 - `src/server/worlds/`: one file per world that builds it out of parts, plus `Kit.luau` (shared building blocks).
 - `src/server/Map.server.luau`: clears Workspace, builds the worlds, and runs the doorways.
 - `src/server/Characters.server.luau`: spawns players as classic (R6) avatars.
+- `src/client/Flowers.client.luau`: makes the dandelion stems sway and bend when you walk through them.
 - `src/client/Atmosphere.client.luau`: per-world lighting, the world title, and the white fade between worlds.
 - `src/client/`: also first-person camera bob, sprint / crouch, and the walk animation player.
 
@@ -40,11 +41,25 @@ Walk into a glowing doorway to travel to another world.
 2. Add `src/server/worlds/<Name>.luau` that builds it and returns where players arrive.
 3. Put a `Kit.portal(...)` to it in another world.
 
+## Imported 3D models
+Models made outside Roblox can't be synced by Rojo; they're imported once in Studio and the code finds them.
+
+### Dandelions (the flowers in the Blooming Line train)
+`assets/source/Dandelions.glb` is the Poly Haven "Dandelion 01" model (CC0), cut down for phones:
+three plants at their lighter detail level (about 1,600 triangles in total instead of 70,000) and textures
+shrunk from 4K to 1024 / 512. Each plant is split into `_Leaves` (still) and `_Stems` (sway).
+
+To use it:
+1. In Studio: **Home → Import 3D**, pick `Dandelions.glb`, click **Import**.
+2. In the Explorer, drag the new **Dandelions** model into **ReplicatedStorage** (keep that name).
+3. Publish. If it's missing, the train falls back to simple ball flowers and Output shows a warning.
+
 ## Workspace is a scratch area
 When the game starts, everything left in **Workspace** is removed, so you can drop assets there to look at
 them or export them. To keep something in the game, put it in a Workspace folder named **Keep**.
 
 ## Credits
+Dandelion model: [Poly Haven](https://polyhaven.com), CC0.
 Walk cycles from a Creator Store pack compiled by wifonn: Walk1 by haynob, Walk2 by emm1gar,
 Walk3 by Gusthavuo777, Walk4 by roblox_boi8913.
 

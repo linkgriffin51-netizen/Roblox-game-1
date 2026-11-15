@@ -8,6 +8,14 @@ local Worlds = require(ReplicatedStorage.Shared.Worlds)
 local Kit = require(script.Parent.worlds.Kit)
 local TravelEvent = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Travel")
 
+-- The imported dandelion model. It belongs in ReplicatedStorage, but if it was
+-- left in Workspace after importing, rescue it before Workspace is cleared.
+local ServerStorage = game:GetService("ServerStorage")
+local dandelionModel = ReplicatedStorage:FindFirstChild("Dandelions") or workspace:FindFirstChild("Dandelions")
+if dandelionModel and dandelionModel.Parent == workspace then
+	dandelionModel.Parent = ServerStorage
+end
+
 -- Workspace is treated as a place to look at assets while editing.
 -- Nothing left there makes it into the running game, except the "Keep" folder.
 if Config.Workspace.CleanOnStart then
@@ -45,10 +53,17 @@ end)
 -- Build every world
 -------------------------------------------------------------------------------
 type WorldInfo = { arrival: CFrame, wrap: number? }
+local assets = {
+	dandelions = if dandelionModel then Kit.dandelionVariants(dandelionModel) else nil,
+}
+if not assets.dandelions then
+	warn("[Flowers] No 'Dandelions' model in ReplicatedStorage, so the train has simple flowers. See the README to import it.")
+end
+
 local built: { [string]: WorldInfo } = {}
 for _, world in Worlds.List do
 	local build = require(script.Parent.worlds:FindFirstChild(world.Name))
-	built[world.Name] = build(Kit, Worlds, map, workspace.Terrain)
+	built[world.Name] = build(Kit, Worlds, map, workspace.Terrain, assets)
 end
 
 -- New players appear in the starting world.

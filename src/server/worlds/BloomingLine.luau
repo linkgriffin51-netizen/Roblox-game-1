@@ -1,6 +1,6 @@
 -- The Blooming Line: a quiet station at golden hour. A train waits at the
 -- platform with its doors open, and inside the carriages a meadow has grown.
-return function(Kit, Worlds, parent: Instance, _terrain: Terrain?)
+return function(Kit, Worlds, parent: Instance, _terrain: Terrain?, assets: any?)
 	local world = Worlds.get("BloomingLine")
 	local O = world.Origin
 	local folder = Kit.folder(parent, "BloomingLine")
@@ -72,7 +72,31 @@ return function(Kit, Worlds, parent: Instance, _terrain: Terrain?)
 	---------------------------------------------------------------------------
 	-- Flowers
 	---------------------------------------------------------------------------
+	-- Real dandelions if the imported model is in ReplicatedStorage, otherwise simple ones.
+	local dandelions = assets and assets.dandelions
+	local dandelionScale = 1
+	if dandelions then
+		local tallest = 0
+		for _, variant in dandelions do
+			tallest = math.max(tallest, variant.height)
+		end
+		dandelionScale = 1 / tallest -- multiplied by the height we want in studs
+	end
+	-- Variants A and B are in full bloom; C is a younger plant, so it shows up less.
+	local function pickDandelion()
+		if #dandelions >= 3 and rng.number(0, 1) < 0.2 then
+			return dandelions[3]
+		end
+		return dandelions[rng.integer(1, math.min(2, #dandelions))]
+	end
+
 	local function flower(parentFolder: Instance, base: Vector3)
+		if dandelions then
+			-- 2.6 to 4.2 studs tall: dreamily oversized, about waist height.
+			local scale = dandelionScale * rng.number(2.6, 4.2)
+			Kit.dandelion(parentFolder, pickDandelion(), base, rng.number(0, math.pi * 2), scale)
+			return
+		end
 		local height = rng.number(0.8, 3.4)
 		Kit.ghost(Kit.pillar(parentFolder, "Stem", height, 0.22, base, Color3.fromRGB(80, 160, 70))).CastShadow = false
 		local bloom = Kit.ghost(Kit.ball(parentFolder, "Bloom", rng.number(0.7, 1.5), base + Vector3.new(0, height + 0.3, 0), rng.pick(BLOOMS)))
@@ -80,6 +104,8 @@ return function(Kit, Worlds, parent: Instance, _terrain: Terrain?)
 		local heart = Kit.ghost(Kit.ball(parentFolder, "Heart", 0.4, base + Vector3.new(0, height + 0.75, 0), Color3.fromRGB(255, 236, 150)))
 		heart.CastShadow = false
 	end
+	local perCarriage = if dandelions then 22 else 40
+	local perDoor = if dandelions then 3 else 6
 
 	---------------------------------------------------------------------------
 	-- The train: four carriages
@@ -186,13 +212,13 @@ return function(Kit, Worlds, parent: Instance, _terrain: Terrain?)
 
 		-- The meadow growing inside.
 		local flowers = Kit.folder(car, "Flowers")
-		for _ = 1, 40 do
-			flower(flowers, at(cx + rng.number(-26, 26), FLOOR, TRACK_Z + rng.number(-4.6, 4.8)))
+		for _ = 1, perCarriage do
+			flower(flowers, at(cx + rng.number(-25, 25), FLOOR, TRACK_Z + rng.number(-4, 4.4)))
 		end
 		-- A few spilling out of the doors onto the platform.
 		for _, doorX in { cx - 16, cx + 16 } do
-			for _ = 1, 6 do
-				flower(flowers, at(doorX + rng.number(-4, 4), FLOOR, nearZ + rng.number(1.4, 7)))
+			for _ = 1, perDoor do
+				flower(flowers, at(doorX + rng.number(-4, 4), FLOOR, nearZ + rng.number(1.6, 7)))
 			end
 		end
 	end
