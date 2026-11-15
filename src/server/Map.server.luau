@@ -35,15 +35,19 @@ for _, pad in map:GetChildren() do
 	end
 end
 
--- Share the dummy positions with the Dummies script.
-local spots = Instance.new("Folder")
-spots.Name = "DummySpots"
-for _, position in info.dummySpots do
-	local value = Instance.new("Vector3Value")
-	value.Value = position
-	value.Parent = spots
+-- Share enemy start spots and patrol points with the Enemies script.
+local function shareSpots(name: string, positions: { Vector3 })
+	local folder = Instance.new("Folder")
+	folder.Name = name
+	for _, position in positions do
+		local value = Instance.new("Vector3Value")
+		value.Value = position
+		value.Parent = folder
+	end
+	folder.Parent = map
 end
-spots.Parent = map
+shareSpots("EnemySpots", info.enemySpots)
+shareSpots("PatrolPoints", info.patrolPoints)
 
 -- Tell the other scripts the map is ready.
 map:SetAttribute("Built", true)

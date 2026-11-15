@@ -1,11 +1,13 @@
 -- On-screen display: health bar (bottom left), ammo / tool status (bottom
--- right), and a controls reminder that fades away.
+-- right), a crosshair when playing with a controller, and a controls reminder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Input = require(ReplicatedStorage.Shared.Input)
 local player = Players.LocalPlayer
 
 -- Hide Roblox's own health bar; we draw our own.
@@ -78,16 +80,68 @@ hint.Font = Enum.Font.GothamMedium
 hint.TextSize = 16
 hint.TextColor3 = Color3.new(1, 1, 1)
 hint.TextStrokeTransparency = 0.5
-hint.Text = "Shift: sprint   C: crouch   1 / 2 / 3: rifle, grapple, med kit   R: reload   Space: let go of grapple"
 hint.Parent = screenGui
-task.delay(20, function()
-	for step = 1, 20 do
-		hint.TextTransparency = step / 20
-		hint.TextStrokeTransparency = 0.5 + step / 40
-		task.wait(0.05)
+
+local KEYBOARD_HINT = "Shift: sprint   C: crouch   1 / 2 / 3: rifle, grapple, med kit   R: reload   Space: let go of grapple"
+local CONTROLLER_HINT = "R2: shoot / use   L2: sprint   Circle: crouch   L1 / R1: switch item   Square: reload   Cross: jump / let go"
+hint.Text = if Input.usingGamepad() then CONTROLLER_HINT else KEYBOARD_HINT
+
+-- The reminder shows for 20 seconds, and again for 10 when you switch between controller and keyboard.
+local hintVersion = 0
+local function showHint(seconds: number)
+	hintVersion += 1
+	local myVersion = hintVersion
+	hint.Visible = true
+	hint.TextTransparency = 0
+	hint.TextStrokeTransparency = 0.5
+	task.delay(seconds, function()
+		for step = 1, 20 do
+			if hintVersion ~= myVersion then
+				return
+			end
+			hint.TextTransparency = step / 20
+			hint.TextStrokeTransparency = 0.5 + step / 40
+			task.wait(0.05)
+		end
+		if hintVersion == myVersion then
+			hint.Visible = false
+		end
+	end)
+end
+showHint(20)
+
+local wasGamepad = Input.usingGamepad()
+UserInputService.LastInputTypeChanged:Connect(function()
+	local nowGamepad = Input.usingGamepad()
+	if nowGamepad ~= wasGamepad then
+		wasGamepad = nowGamepad
+		hint.Text = if nowGamepad then CONTROLLER_HINT else KEYBOARD_HINT
+		showHint(10)
 	end
-	hint.Visible = false
 end)
+
+-- Crosshair in the middle of the screen (controllers aim at the centre).
+local crosshair = Instance.new("Frame")
+crosshair.Name = "Crosshair"
+crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
+crosshair.Position = UDim2.fromScale(0.5, 0.5)
+crosshair.Size = UDim2.fromOffset(24, 24)
+crosshair.BackgroundTransparency = 1
+crosshair.Visible = false
+crosshair.Parent = screenGui
+for _, bar in { { 2, 8, 0, -8 }, { 2, 8, 0, 8 }, { 8, 2, -8, 0 }, { 8, 2, 8, 0 } } do
+	local line = Instance.new("Frame")
+	line.AnchorPoint = Vector2.new(0.5, 0.5)
+	line.Position = UDim2.new(0.5, bar[3], 0.5, bar[4])
+	line.Size = UDim2.fromOffset(bar[1], bar[2])
+	line.BackgroundColor3 = Color3.new(1, 1, 1)
+	line.BorderSizePixel = 0
+	local outline = Instance.new("UIStroke")
+	outline.Color = Color3.new(0, 0, 0)
+	outline.Transparency = 0.4
+	outline.Parent = line
+	line.Parent = crosshair
+end
 
 local WHITE = Color3.new(1, 1, 1)
 local RED = Color3.fromRGB(255, 80, 80)
@@ -107,6 +161,8 @@ RunService.RenderStepped:Connect(function()
 
 	-- Whatever is in your hand
 	local tool = character and character:FindFirstChildOfClass("Tool")
+	local aimingTool = tool ~= nil and (tool.Name == Config.Rifle.ToolName or tool.Name == Config.Grapple.ToolName)
+	crosshair.Visible = aimingTool and Input.usingGamepad()
 	if not tool then
 		statusLabel.Text = ""
 	elseif tool.Name == Config.Rifle.ToolName then
@@ -128,7 +184,7 @@ RunService.RenderStepped:Connect(function()
 			statusLabel.TextColor3 = WHITE
 		end
 	elseif tool.Name == Config.MedKit.ToolName then
-		statusLabel.Text = "Med Kit: click to heal"
+		statusLabel.Text = if Input.usingGamepad() then "Med Kit: R2 to heal" else "Med Kit: click to heal"
 		statusLabel.TextColor3 = WHITE
 	else
 		statusLabel.Text = tool.Name

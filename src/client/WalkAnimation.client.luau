@@ -1,4 +1,5 @@
--- Plays the custom walk cycles on every classic (R6) character you can see.
+-- Plays the custom walk cycles on every classic (R6) character you can see,
+-- players and enemies alike.
 -- The animations are raw keyframes, so instead of asking Roblox to play them
 -- we move the joints ourselves each frame, on top of the normal animations.
 local Players = game:GetService("Players")
@@ -47,6 +48,9 @@ local function getState(character: Model): State
 	return state
 end
 
+-- Arm held out in front, for characters without Roblox's normal animations (enemies).
+local HOLD_ARM = CFrame.Angles(0, 0, math.rad(90))
+
 local function update(character: Model, dt: number)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local root = character:FindFirstChild("HumanoidRootPart")
@@ -54,6 +58,10 @@ local function update(character: Model, dt: number)
 		return
 	end
 	local state = getState(character)
+	-- Players have Roblox's "Animate" script underneath ours; enemies don't,
+	-- so for them we set every joint ourselves, starting from a plain standing pose.
+	local hasBaseAnimations = character:FindFirstChild("Animate") ~= nil
+	local holdingTool = character:FindFirstChildOfClass("Tool") ~= nil
 
 	local velocity = root.AssemblyLinearVelocity
 	local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
@@ -65,30 +73,32 @@ local function update(character: Model, dt: number)
 
 	local step = dt / BLEND_TIME
 	state.weight = if moving then math.min(1, state.weight + step) else math.max(0, state.weight - step)
-	if state.weight <= 0 then
-		return
-	end
 
 	local sprinting = speed > (cfg.WalkSpeed + cfg.SprintSpeed) / 2
 	local clip = clips[if sprinting then cfg.SprintAnimation else cfg.WalkAnimation]
-	if not clip or clip.length <= 0 then
-		return
+	local time = 0
+	if clip and clip.length > 0 and state.weight > 0 then
+		-- Step faster when moving faster, slower when crouch-walking.
+		local baseSpeed = if sprinting then cfg.SprintSpeed else cfg.WalkSpeed
+		local rate = math.clamp(speed / baseSpeed, 0.4, 1.6) * (if sprinting then cfg.SprintAnimationSpeed else cfg.WalkAnimationSpeed)
+		state.phase = (state.phase + dt * rate / clip.length) % 1
+		time = state.phase * clip.length
 	end
 
-	-- Step faster when moving faster, slower when crouch-walking.
-	local baseSpeed = if sprinting then cfg.SprintSpeed else cfg.WalkSpeed
-	local rate = math.clamp(speed / baseSpeed, 0.4, 1.6) * (if sprinting then cfg.SprintAnimationSpeed else cfg.WalkAnimationSpeed)
-	state.phase = (state.phase + dt * rate / clip.length) % 1
-	local time = state.phase * clip.length
+	if hasBaseAnimations and state.weight <= 0 then
+		return -- standing still: Roblox's own idle animation is fine
+	end
 
-	local holdingTool = character:FindFirstChildOfClass("Tool") ~= nil
 	for partName, motor in state.motors do
-		-- Leave the right arm alone while it's holding something.
-		if not (holdingTool and partName == "Right Arm") then
-			local pose = KeyframeAnimation.sample(clip, partName, time)
-			if pose then
-				motor.Transform = motor.Transform:Lerp(pose, state.weight)
+		if partName == "Right Arm" and holdingTool then
+			if not hasBaseAnimations and humanoid.Health > 0 then
+				motor.Transform = HOLD_ARM
 			end
+			-- (players: Roblox already holds the arm out)
+		else
+			local base = if hasBaseAnimations then motor.Transform else CFrame.identity
+			local pose = if clip and state.weight > 0 then KeyframeAnimation.sample(clip, partName, time) else nil
+			motor.Transform = if pose then base:Lerp(pose, state.weight) else base
 		end
 	end
 end
@@ -99,6 +109,14 @@ RunService.Stepped:Connect(function(_, dt)
 		local character = player.Character
 		if character and character.Parent then
 			update(character, dt)
+		end
+	end
+	local enemies = workspace:FindFirstChild("Enemies")
+	if enemies then
+		for _, enemy in enemies:GetChildren() do
+			if enemy:IsA("Model") then
+				update(enemy, dt)
+			end
 		end
 	end
 end)

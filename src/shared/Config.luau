@@ -47,9 +47,28 @@ Config.MedKit = {
 	HealAmount = 60, -- one use per life
 }
 
-Config.Dummies = {
+-- Enemy soldiers that patrol the map and shoot at players.
+Config.Enemies = {
 	Health = 100,
-	RespawnTime = 5, -- seconds until a destroyed dummy comes back
+	RespawnTime = 12, -- seconds after an enemy dies before a new one appears
+	PatrolSpeed = 10,
+	ChaseSpeed = 14,
+	SightRange = 130, -- how far they can spot you
+	FieldOfView = 140, -- degrees in front of them they can see
+	HearingRange = 25, -- they notice you this close even from behind
+	PreferredRange = 45, -- they stop walking toward you once this close
+	ReactionTime = 0.7, -- seconds after spotting you before they start shooting
+	LoseTargetAfter = 5, -- seconds out of sight before they give up and patrol again
+	-- Their rifle. With these numbers one enemy takes roughly 10-15 seconds of
+	-- you standing in the open to bring you from 100 to 0.
+	Damage = 8,
+	HeadshotMultiplier = 1.5,
+	FireCooldown = 0.3, -- seconds between shots in a burst
+	BurstSize = 4, -- shots per burst
+	BurstPause = 1.0, -- seconds between bursts
+	Spread = 0.035, -- how inaccurate they are (bigger = misses more at long range)
+	MagSize = 24,
+	ReloadTime = 2.5,
 }
 
 -- Aura every player wears. Options (in ReplicatedStorage > Auras):
@@ -65,6 +84,7 @@ Config.Vehicle = {
 	Coasting = 25, -- how fast it slows when you let go
 	TurnRate = 1.6, -- how sharp it turns
 	ClickDistance = 20, -- how close you must be to click and get in
+	PromptDistance = 12, -- how close you must be to see the "Drive" prompt (E / Square)
 	SpawnOffset = 16, -- how far from the spawn pad the van parks
 }
 

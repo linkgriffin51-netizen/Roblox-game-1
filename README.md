@@ -7,18 +7,24 @@ A third-person shooter set in a concrete compound, synced into Roblox Studio wit
 2. In Roblox Studio, open your place, open the Rojo plugin, and click **Connect**.
 
 ## Controls
-- **Click (hold)**: shoot the rifle. **R**: reload.
-- **1 / 2 / 3**: Rifle, Grapple, Med Kit.
-- **Shift (hold)**: sprint. **C**: crouch / stand.
-- **Grapple**: click a surface to pull yourself to it. **Space** lets go.
-- **Vans**: put your tool away, walk up and click. W/A/S/D to drive, Space to get out.
+| Action | Keyboard / mouse | PS5 controller |
+| --- | --- | --- |
+| Shoot / use item | Click (hold for rifle) | R2 |
+| Switch item | 1 / 2 / 3 | L1 / R1 |
+| Sprint | Shift (hold) | L2 (hold) |
+| Crouch / stand | C | Circle |
+| Reload | R | Square |
+| Jump / let go of grapple | Space | Cross |
+| Get in a van (tool put away) | Click the van, or E | Square at the prompt |
+| Drive | W / A / S / D | Left stick |
 
 ## What's in it
 - `src/shared/Config.luau`: every number worth tweaking (damage, speeds, which walk cycle, and so on).
 - `src/server/Map.server.luau` + `MapBuilder.luau`: clears Workspace, then builds the map.
 - `src/server/Characters.server.luau`: spawns players as classic (R6) avatars with 100 health.
 - `src/server/Weapons.server.luau`: Rifle, Grapple and Med Kit.
-- `src/server/Dummies.server.luau`: target dummies with health bars.
+- `src/server/Enemies.server.luau`: enemy soldiers that patrol, spot players and shoot back.
+- `src/server/Combat.luau` + `ToolFactory.luau`: shooting and tool models shared by players and enemies.
 - `src/server/Vehicles.server.luau`: drivable vans next to each spawn.
 - `src/server/Stats.server.luau`: Kills / Deaths leaderboard.
 - `src/server/Aura.server.luau`: the aura every player wears.

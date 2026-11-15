@@ -1,5 +1,6 @@
--- Player-side controls for the Rifle (hold click to shoot, R to reload) and
--- the Grapple (click a surface to get pulled to it, jump to let go).
+-- Player-side controls for the Rifle (hold click / R2 to shoot, R / Square to
+-- reload) and the Grapple (click / R2 on a surface to get pulled to it, jump to let go).
+-- Using tools with R2 and switching items with L1 / R1 are built into Roblox.
 -- The server checks every shot, so this script only sends where you aimed.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,6 +8,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Input = require(ReplicatedStorage.Shared.Input)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local FireEvent = Remotes:WaitForChild("Fire")
 local ReloadEvent = Remotes:WaitForChild("Reload")
@@ -16,6 +18,14 @@ local rifleCfg = Config.Rifle
 local grappleCfg = Config.Grapple
 local player = Players.LocalPlayer
 local mouse = player:GetMouse()
+
+local function aimPoint(): Vector3
+	local ignore = {}
+	if player.Character then
+		table.insert(ignore, player.Character)
+	end
+	return Input.getAimPoint(mouse, ignore)
+end
 
 local hookedTools: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local equippedRifle: Tool? = nil
@@ -36,7 +46,7 @@ local function fireLoop(tool: Tool)
 	fireLoopRunning = true
 	while firing and equippedRifle == tool and tool.Parent == player.Character do
 		if not tool:GetAttribute("Reloading") then
-			FireEvent:FireServer(mouse.Hit.Position)
+			FireEvent:FireServer(aimPoint())
 		end
 		task.wait(rifleCfg.FireCooldown)
 	end
@@ -84,7 +94,7 @@ local function grapple(tool: Tool)
 
 	-- Find the surface being aimed at.
 	local origin = head.Position
-	local aim = mouse.Hit.Position - origin
+	local aim = aimPoint() - origin
 	if aim.Magnitude < 0.1 then
 		return
 	end
@@ -210,7 +220,8 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.R and equippedRifle then
+	local reloadKey = input.KeyCode == Enum.KeyCode.R or input.KeyCode == Enum.KeyCode.ButtonX -- Square on PlayStation
+	if reloadKey and equippedRifle then
 		ReloadEvent:FireServer()
 	end
 end)

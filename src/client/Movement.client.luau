@@ -1,4 +1,5 @@
--- Hold Shift to sprint. Press C to crouch or stand back up.
+-- Hold Shift (or L2 on a controller) to sprint.
+-- Press C (or Circle / B on a controller) to crouch or stand back up.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -48,20 +49,30 @@ local function setCrouched(value: boolean)
 	refreshSpeed()
 end
 
+local SPRINT_KEYS = {
+	[Enum.KeyCode.LeftShift] = true,
+	[Enum.KeyCode.RightShift] = true,
+	[Enum.KeyCode.ButtonL2] = true, -- left trigger
+}
+local CROUCH_KEYS = {
+	[Enum.KeyCode.C] = true,
+	[Enum.KeyCode.ButtonB] = true, -- Circle on PlayStation, B on Xbox
+}
+
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then
-		return -- typing in chat
+		return -- typing in chat, or using a menu
 	end
-	if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+	if SPRINT_KEYS[input.KeyCode] then
 		sprinting = true
 		refreshSpeed()
-	elseif input.KeyCode == Enum.KeyCode.C then
+	elseif CROUCH_KEYS[input.KeyCode] then
 		setCrouched(not crouched)
 	end
 end)
 
 UserInputService.InputEnded:Connect(function(input)
-	if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+	if SPRINT_KEYS[input.KeyCode] then
 		sprinting = false
 		refreshSpeed()
 	end

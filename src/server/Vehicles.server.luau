@@ -1,8 +1,9 @@
--- Parks a van next to every spawn point. Click a van while standing near it
--- (and not holding a weapon or tool) to get in and drive.
+-- Parks a van next to every spawn point. To get in, put your tool away, then
+-- click the van, or press E / Square (controller) at the "Drive" prompt.
 -- Controls: W/S or Up/Down to drive, A/D or Left/Right to steer, Space to get out.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -137,7 +138,19 @@ local function buildVan(targetPosition: Vector3, forward: Vector3): Car
 		speed = 0,
 	}
 
-	clicker.MouseClick:Connect(function(player: Player)
+	-- Or by pressing the prompt button (E on keyboard, Square / X on a controller).
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "DrivePrompt"
+	prompt.ActionText = "Drive"
+	prompt.ObjectText = "Van"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+	prompt.MaxActivationDistance = cfg.PromptDistance
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = chassis
+	CollectionService:AddTag(prompt, "DrivePrompt") -- the player's script hides it while holding a tool
+
+	local function tryEnter(player: Player)
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if not character or not humanoid or humanoid.Health <= 0 then
@@ -147,7 +160,9 @@ local function buildVan(targetPosition: Vector3, forward: Vector3): Car
 			return
 		end
 		seat:Sit(humanoid)
-	end)
+	end
+	clicker.MouseClick:Connect(tryEnter)
+	prompt.Triggered:Connect(tryEnter)
 
 	local lastOccupant: Humanoid? = nil
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()

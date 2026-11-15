@@ -156,7 +156,7 @@ local PLASTER: Style = { wall = Color3.fromRGB(150, 146, 132), material = Enum.M
 
 MapBuilder.HALF_SIZE = 205 -- the map goes from -205 to 205 in both directions
 
-export type MapInfo = { spawns: { Vector3 }, dummySpots: { Vector3 }, buildings: { Rect } }
+export type MapInfo = { spawns: { Vector3 }, enemySpots: { Vector3 }, patrolPoints: { Vector3 }, buildings: { Rect } }
 
 function MapBuilder.build(map: Instance): MapInfo
 	local half = MapBuilder.HALF_SIZE
@@ -357,9 +357,9 @@ function MapBuilder.build(map: Instance): MapInfo
 	end
 
 	---------------------------------------------------------------------------
-	-- Where the target dummies stand
+	-- Where enemies first appear
 	---------------------------------------------------------------------------
-	local dummySpots = {
+	local enemySpots = {
 		Vector3.new(30, 0, 50), -- yard, north-east
 		Vector3.new(-30, 0, -50), -- yard, south-west
 		Vector3.new(-18, 0, 4), -- inside the warehouse
@@ -369,6 +369,15 @@ function MapBuilder.build(map: Instance): MapInfo
 		Vector3.new(110, 0, -52), -- east hallway
 		Vector3.new(0, 0, -150), -- outside, south
 	}
+
+	-- Places enemies walk between: every building and hallway, plus open ground.
+	local patrolPoints: { Vector3 } = table.clone(enemySpots)
+	for _, rect in buildings do
+		table.insert(patrolPoints, Vector3.new((rect.minX + rect.maxX) / 2, 0, (rect.minZ + rect.maxZ) / 2))
+	end
+	for _, spot in { { 60, 0 }, { -60, 0 }, { 0, 70 }, { 0, -70 }, { 150, 150 }, { -150, 150 }, { 150, -150 }, { -150, -150 }, { 165, 60 }, { -165, -60 }, { 60, -165 }, { -60, 165 } } do
+		table.insert(patrolPoints, Vector3.new(spot[1], 0, spot[2]))
+	end
 
 	---------------------------------------------------------------------------
 	-- Cover
@@ -419,7 +428,7 @@ function MapBuilder.build(map: Instance): MapInfo
 				return true
 			end
 		end
-		for _, position in dummySpots do
+		for _, position in patrolPoints do
 			if math.abs(x - position.X) < 7 and math.abs(z - position.Z) < 7 then
 				return true
 			end
@@ -458,7 +467,7 @@ function MapBuilder.build(map: Instance): MapInfo
 		end
 	end
 
-	return { spawns = spawns, dummySpots = dummySpots, buildings = buildings }
+	return { spawns = spawns, enemySpots = enemySpots, patrolPoints = patrolPoints, buildings = buildings }
 end
 
 return MapBuilder
