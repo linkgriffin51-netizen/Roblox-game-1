@@ -19,4 +19,16 @@ Config.SpawnProtection = 3 -- seconds of force field after spawning
 -- "Aura_RedHeartFire", "Aura_BlazingPinkHeart". Set to nil for no aura.
 Config.DefaultAura = "Aura_RedHeartFire"
 
+-- Vans parked next to every spawn point.
+Config.Vehicle = {
+	MaxSpeed = 60, -- studs per second going forward
+	ReverseSpeed = 20,
+	Acceleration = 30, -- how fast it speeds up
+	Braking = 90, -- how fast it slows when you press the opposite direction
+	Coasting = 25, -- how fast it slows when you let go
+	TurnRate = 1.6, -- how sharp it turns
+	ClickDistance = 20, -- how close you must be to click and get in
+	SpawnOffset = 14, -- how far from the spawn pad the van parks
+}
+
 return Config

@@ -30,6 +30,11 @@
           "$path": "src/client"
         }
       }
+    },
+    "ServerStorage": {
+      "Vehicles": {
+        "$path": "assets/vehicles"
+      }
     }
   }
 }

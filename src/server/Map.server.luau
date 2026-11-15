@@ -82,13 +82,27 @@ local coverTypes = {
 	{ name = "Tower", size = Vector3.new(10, 14, 10), color = Color3.fromRGB(80, 90, 110), material = Enum.Material.Brick },
 }
 
+local CORNERS = { Vector3.new(95, 0, 95), Vector3.new(-95, 0, 95), Vector3.new(95, 0, -95), Vector3.new(-95, 0, -95) }
+
+-- Keep the middle and the corner spawns (where the vans park) clear of cover.
+local function isClearArea(x: number, z: number): boolean
+	if math.abs(x) < 20 and math.abs(z) < 20 then
+		return true
+	end
+	for _, corner in CORNERS do
+		if (Vector3.new(x, 0, z) - corner).Magnitude < 32 then
+			return true
+		end
+	end
+	return false
+end
+
 local rng = Random.new(2026) -- fixed seed = same layout every time
 local placed = 0
 while placed < 40 do
 	local x = rng:NextNumber(-110, 110)
 	local z = rng:NextNumber(-110, 110)
-	-- Keep the middle clear for the default spawn.
-	if math.abs(x) > 20 or math.abs(z) > 20 then
+	if not isClearArea(x, z) then
 		local kind = coverTypes[rng:NextInteger(1, #coverTypes)]
 		if kind.name ~= "Tower" or rng:NextNumber() < 0.4 then
 			local angle = math.rad(rng:NextInteger(0, 3) * 90 + rng:NextNumber(-15, 15))
@@ -100,7 +114,7 @@ while placed < 40 do
 end
 
 -- Spawn points in the four corners.
-for _, corner in { Vector3.new(95, 0, 95), Vector3.new(-95, 0, 95), Vector3.new(95, 0, -95), Vector3.new(-95, 0, -95) } do
+for _, corner in CORNERS do
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "CornerSpawn"
 	spawn.Anchored = true
@@ -232,3 +246,6 @@ buildCourse({
 Players.PlayerRemoving:Connect(function(player)
 	finishCooldown[player] = nil
 end)
+
+-- Tell other scripts (like Vehicles) that the map is ready.
+map:SetAttribute("Built", true)
