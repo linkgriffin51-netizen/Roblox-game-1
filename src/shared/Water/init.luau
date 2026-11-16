@@ -201,8 +201,10 @@ local function failed(what: string, problem: any)
 	MeshUtil.noteFallback(reason)
 end
 
-local function newBody(center: Vector3, size: Vector3, color: Color3?, source: BasePart?)
+local function newBody(center: Vector3, size: Vector3, color: Color3?, source: BasePart?, cohesion: number?, grip: number?)
 	local options = {
+		cohesion = cohesion,
+		grip = grip,
 		center = center,
 		size = size,
 		color = color,
@@ -295,13 +297,17 @@ function Water.splash(position: Vector3, velocity: Vector3?, amount: number?, co
 	end
 end
 
--- Throw a ball of liquid: `amount` drops packed into a sphere of `radius`
--- studs, all moving at `velocity`. After that the engine's physics takes over
+-- Throw a ball of liquid: exactly `amount` drops (on every device, up to the
+-- quality's limit) packed into a sphere, all moving at `velocity`. `radius` is
+-- the ball's size for 40 drops; it grows with the number of drops so they
+-- aren't squashed together. `cohesion` (default 1) is how strongly the water
+-- pulls back together; `grip` (default 1) is how quickly it stops sliding on
+-- floors. A ball needs about 90 drops to land as one connected splash. After that the engine's physics takes over
 -- (it holds together in flight, falls, splashes and spreads, and ripples any
 -- lake it lands in). Used for water bending.
 local MAX_LAUNCHED = 6 -- most thrown balls alive at once (each is its own mesh)
 local launched: { any } = {}
-function Water.launch(position: Vector3, velocity: Vector3, amount: number?, radius: number?, color: Color3?)
+function Water.launch(position: Vector3, velocity: Vector3, amount: number?, radius: number?, color: Color3?, cohesion: number?, grip: number?)
 	if not started then
 		return nil
 	end
@@ -321,7 +327,7 @@ function Water.launch(position: Vector3, velocity: Vector3, amount: number?, rad
 	end
 	local pad = Vector3.new(14, 10, 14) -- room for the splash to spread
 	local size = (high - low + pad * 2):Min(Vector3.new(500, 300, 500))
-	local body = newBody((low + high) / 2, size, color, nil)
+	local body = newBody((low + high) / 2, size, color, nil, cohesion, grip)
 	bodies[body] = body
 
 	-- Too many at once? Let the oldest one go.
@@ -334,8 +340,8 @@ function Water.launch(position: Vector3, velocity: Vector3, amount: number?, rad
 		end
 	end
 
-	local count = math.max(8, math.floor((amount or 50) * tier.EmitScale + 0.5))
-	local ballRadius = radius or 1.1
+	local count = math.min(tier.MaxParticles, math.max(8, math.floor(amount or 90)))
+	local ballRadius = (radius or 1.1) * (count / 40) ^ (1 / 3)
 	for _ = 1, count do
 		local offset
 		repeat

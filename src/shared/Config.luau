@@ -80,8 +80,12 @@ Config.WaterBending = {
 	ToolName = "Water Bending",
 	Speed = 70, -- studs per second as the ball leaves your hand
 	Lift = 0.08, -- aims a touch above where you look, so it carries further
-	Drops = 55, -- drops in each ball on computers (phones use fewer, see the water engine's quality)
-	BallSize = 1.1, -- radius of the ball, in studs
+	-- How the splash behaves (tested: these land as one flat, connected splash
+	-- most of the time instead of a trail of beads).
+	Drops = 90, -- drops in each ball, on every device (fewer than about 90 breaks into beads)
+	BallSize = 1.1, -- radius of a 40-drop ball, in studs (bigger balls grow to fit their drops)
+	Cohesion = 0.85, -- how much the water pulls back together (1 = like the fountain; much lower shatters into droplets)
+	Grip = 6, -- how quickly it stops sliding once it lands (1 = like the fountain; higher = stops nearer where it hits)
 	Cooldown = 0.35, -- seconds between throws
 	Color = Color3.fromRGB(150, 212, 236),
 }

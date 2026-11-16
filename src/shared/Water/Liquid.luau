@@ -43,6 +43,8 @@ export type Options = {
 	params: RaycastParams, -- what drops can bump into
 	hitWater: ((from: Vector3, to: Vector3, speed: number) -> boolean)?, -- true = the drop fell into a lake
 	source: BasePart?, -- the emitter part, if any
+	grip: number?, -- how quickly water stops sliding on floors (1 = normal; higher = splashes stop where they land)
+	cohesion: number?, -- how strongly spread-out drops pull back together (1 = normal; lower = splashes spread flatter instead of beading up)
 }
 
 function Liquid.new(options: Options)
@@ -54,6 +56,8 @@ function Liquid.new(options: Options)
 	self.params = options.params
 	self.hitWater = options.hitWater
 	self.source = options.source
+	self.cohesion = options.cohesion or 1
+	self.grip = options.grip or 1
 	self.nozzles = {} :: { Nozzle }
 	self.n = 0
 	self.px, self.py, self.pz = {}, {}, {}
@@ -286,6 +290,7 @@ local function step(self, dt: number)
 		end
 	end
 	local dt2 = dt * dt
+	local cohesion = self.cohesion
 	for i = 1, n do
 		local list = both[i]
 		if #list > 0 then
@@ -301,6 +306,9 @@ local function step(self, dt: number)
 				end
 			end
 			local pressure = STIFF * (rho - REST)
+			if pressure < 0 then
+				pressure *= cohesion -- the "pull together" half: weaker cohesion = flatter splashes
+			end
 			local pressureNear = STIFF_NEAR * rhoNear
 			local mx, my, mz = 0, 0, 0
 			for _, j in list do
@@ -360,7 +368,7 @@ local function step(self, dt: number)
 				-- every touch would nudge drops forward and puddles would creep.
 				local into = normal * (resting - from):Dot(normal)
 				local slide = move - normal * move:Dot(normal)
-				local landed = from + into + slide * (1 - FRICTION)
+				local landed = from + into + slide * math.max(0, 1 - FRICTION * self.grip)
 				local rel = landed - center
 				px[i], py[i], pz[i] = rel.X, rel.Y, rel.Z
 			end
@@ -370,8 +378,9 @@ local function step(self, dt: number)
 		-- it, so without this, sliding water kept almost all of its speed.)
 		if not gone and grounded > 0 then
 			grounded -= dt
-			px[i] = ox[i] + (px[i] - ox[i]) * (1 - GROUND_DRAG)
-			pz[i] = oz[i] + (pz[i] - oz[i]) * (1 - GROUND_DRAG)
+			local keep = math.max(0, 1 - GROUND_DRAG * self.grip)
+			px[i] = ox[i] + (px[i] - ox[i]) * keep
+			pz[i] = oz[i] + (pz[i] - oz[i]) * keep
 		end
 		self.grounded[i] = grounded
 		if gone then

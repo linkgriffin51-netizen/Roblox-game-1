@@ -50,12 +50,12 @@ local function throw()
 	local origin = head.Position + look * 2.5 + camera.CFrame.RightVector * 0.6 - Vector3.new(0, 0.4, 0)
 	local velocity = (look + Vector3.new(0, cfg.Lift, 0)).Unit * cfg.Speed
 	-- Show it straight away here, and ask the server to show everyone else.
-	Water.launch(origin, velocity, cfg.Drops, cfg.BallSize, cfg.Color)
+	Water.launch(origin, velocity, cfg.Drops, cfg.BallSize, cfg.Color, cfg.Cohesion, cfg.Grip)
 	ShotEvent:FireServer(origin, velocity)
 end
 
 ShotEvent.OnClientEvent:Connect(function(origin: Vector3, velocity: Vector3)
-	Water.launch(origin, velocity, cfg.Drops, cfg.BallSize, cfg.Color)
+	Water.launch(origin, velocity, cfg.Drops, cfg.BallSize, cfg.Color, cfg.Cohesion, cfg.Grip)
 end)
 
 -- A quick tap (not a drag to look around) throws. Taps on buttons don't count.
