@@ -4,12 +4,10 @@
 --   Inventory open:   tap an inventory item to move it to the hotbar,
 --                     tap a hotbar item to put it away in the inventory.
 -- Keyboard: 1-6 pick hotbar items, Tab or B opens the inventory.
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -372,15 +370,14 @@ end)
 -------------------------------------------------------------------------------
 -- Opening and closing
 -------------------------------------------------------------------------------
-local blur = Instance.new("BlurEffect")
-blur.Name = "InventoryBlur"
-blur.Size = 0
-blur.Parent = Lighting
+-- Behind the orb there's only the game world, thrown softly out of focus with
+-- bokeh light discs (see Bokeh).
+local Bokeh = require(script.Parent.Bokeh)
+local bokeh = Bokeh.new(player:WaitForChild("PlayerGui"))
 
 local function setOpen(value: boolean)
 	open = value
-	local fast = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	TweenService:Create(blur, fast, { Size = if open then 14 else 0 }):Play()
+	bokeh:setOpen(open)
 	orb:setOpen(open)
 	if open then
 		overlay.Visible = true
@@ -429,6 +426,7 @@ end)
 
 -- Hotbar previews slowly turn, and the orb moves, while the inventory is open.
 RunService.RenderStepped:Connect(function(dt)
+	bokeh:update(dt) -- fades itself out after closing
 	if overlay.Visible then
 		orb:update(dt)
 		local angle = os.clock() * 0.8
