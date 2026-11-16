@@ -41,8 +41,9 @@ Walk into a glowing doorway to travel to another world.
 - `src/client/Coffee.client.luau`: tap / hold controls, the cup in front of the camera, the aiming arc, and spilled-coffee drops and puddles.
 - `src/server/Inventory.server.luau` + `src/client/Inventory.client.luau`: the hotbar, the inventory button and window (inventory survives respawning).
 - `src/client/InventoryOrb.luau` + `src/shared/OrbMath.luau`: the inventory as a spinning glass orb; slots near the middle rise into bubbles.
+- `src/first/Menu.client.luau`: the start menu (retro desktop with a liquid-glass "play" app) and the 5-second loading screen. Runs from ReplicatedFirst so it shows first.
+- `src/first/Glass.luau`: the liquid-glass look shared by every button and panel.
 - `src/client/Bokeh.luau`: while the inventory is open, the world goes out of focus and its lights become soft bokeh discs.
-- `src/client/Glass.luau`: the liquid-glass look shared by all the buttons and panels.
 - `src/client/Flowers.client.luau`: makes the dandelion stems sway and bend when you walk through them.
 - `src/client/Atmosphere.client.luau`: per-world lighting, the world title, and the white fade between worlds.
 - `src/client/`: also first-person camera bob, sprint / crouch, and the walk animation player.

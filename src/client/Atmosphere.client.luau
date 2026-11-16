@@ -179,7 +179,10 @@ while true do
 	local character = player.Character
 	if camera and character and character:FindFirstChild("HumanoidRootPart") then
 		local world = Worlds.nearest(camera.CFrame.Position)
-		if world ~= currentWorld then
+		if player:GetAttribute("InMenu") then
+			-- Wait for the start menu to close before announcing the world.
+			currentWorld = nil
+		elseif world ~= currentWorld then
 			-- The very first time, switch instantly; after that, blend.
 			applyTheme(world.Theme, if currentWorld then 1.2 else 0)
 			currentWorld = world

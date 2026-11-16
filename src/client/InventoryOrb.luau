@@ -6,7 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
-local Glass = require(script.Parent.Glass)
+local Glass = require(game:GetService("ReplicatedFirst"):WaitForChild("Glass"))
 local OrbMath = require(ReplicatedStorage.Shared.OrbMath)
 
 local Orb = {}

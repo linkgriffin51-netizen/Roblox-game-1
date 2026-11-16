@@ -11,7 +11,7 @@ local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local Glass = require(script.Parent.Glass)
+local Glass = require(game:GetService("ReplicatedFirst"):WaitForChild("Glass"))
 local MoveEvent = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("InventoryMove")
 
 local cfg = Config.Inventory
@@ -401,6 +401,9 @@ end)
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then
 		return
+	end
+	if player:GetAttribute("InMenu") then
+		return -- the start menu is up
 	end
 	if input.KeyCode == Enum.KeyCode.Tab or input.KeyCode == Enum.KeyCode.B then
 		setOpen(not open)
