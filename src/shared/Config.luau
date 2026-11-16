@@ -74,6 +74,18 @@ Config.Mobile = {
 	FogEnd = 0.8, -- how far you can see compared with computers (1 = same)
 }
 
+-- Water bending: an item every player starts with in their inventory.
+-- Hold it and tap (or click) to throw a ball of water.
+Config.WaterBending = {
+	ToolName = "Water Bending",
+	Speed = 70, -- studs per second as the ball leaves your hand
+	Lift = 0.08, -- aims a touch above where you look, so it carries further
+	Drops = 55, -- drops in each ball on computers (phones use fewer, see the water engine's quality)
+	BallSize = 1.1, -- radius of the ball, in studs
+	Cooldown = 0.35, -- seconds between throws
+	Color = Color3.fromRGB(150, 212, 236),
+}
+
 -- The water engine (src/shared/Water). "Auto" = Low on phones, Medium on
 -- computers. Other choices: "Low", "Medium", "High".
 -- More water settings are in src/shared/Water/Settings.luau.

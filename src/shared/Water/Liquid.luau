@@ -23,6 +23,8 @@ local STIFF_NEAR = 240 -- keeps drops from clumping; gives surface tension
 local VISCOSITY = 0.25 -- keeps streams together
 local DROP_RADIUS = 0.22 -- for bumping into things
 local FRICTION = 0.08 -- slows sliding along surfaces
+local GROUND_DRAG = 0.06 -- slows drops sitting on a floor, every step (so splashes settle)
+local GROUND_MEMORY = 0.6 -- seconds a drop counts as "on the floor" after touching it
 local MAX_LIFE = 12 -- seconds before a drop dries up
 local FADE_TIME = 1.5 -- drops shrink away over this long before drying up
 local ISO = 0.32 -- where the blended surface sits
@@ -57,6 +59,7 @@ function Liquid.new(options: Options)
 	self.px, self.py, self.pz = {}, {}, {}
 	self.vx, self.vy, self.vz = {}, {}, {}
 	self.age = {}
+	self.grounded = {} -- seconds left of floor drag, per drop
 	self.clock = 0
 	self.meshClock = 0
 	self.emptyFor = 0
@@ -120,6 +123,7 @@ function Liquid.add(self, position: Vector3, velocity: Vector3): boolean
 	self.px[i], self.py[i], self.pz[i] = rel.X, rel.Y, rel.Z
 	self.vx[i], self.vy[i], self.vz[i] = velocity.X, velocity.Y, velocity.Z
 	self.age[i] = 0
+	self.grounded[i] = 0
 	return true
 end
 
@@ -128,6 +132,7 @@ local function remove(self, i: number)
 	self.px[i], self.py[i], self.pz[i] = self.px[last], self.py[last], self.pz[last]
 	self.vx[i], self.vy[i], self.vz[i] = self.vx[last], self.vy[last], self.vz[last]
 	self.age[i] = self.age[last]
+	self.grounded[i] = self.grounded[last]
 	self.n = last - 1
 end
 
@@ -328,20 +333,36 @@ local function step(self, dt: number)
 		if not gone and hitWater and distance > 1e-4 and hitWater(from, to, distance / dt) then
 			gone = true
 		end
+		local grounded = self.grounded[i] or 0
 		if not gone and distance > 1e-5 then
 			local direction = move / distance
 			local result = workspace:Raycast(from, direction * (distance + DROP_RADIUS), params)
+			if result and result.Normal.Y > 0.5 then
+				grounded = GROUND_MEMORY -- touched a floor
+			end
 			if result then
 				local normal = result.Normal
-				local landed = result.Position + normal * DROP_RADIUS
-				-- Keep the sliding part of the move (a little slowed), drop the rest.
-				local slide = landed - from
-				local into = normal * slide:Dot(normal)
-				landed = from + into + (slide - into) * (1 - FRICTION)
+				local resting = result.Position + normal * DROP_RADIUS
+				-- Rest on the surface, and keep the sliding part of the drop's
+				-- real move (a little slowed). The sliding part comes from the
+				-- move itself, not from where the (longer) test ray hit, or
+				-- every touch would nudge drops forward and puddles would creep.
+				local into = normal * (resting - from):Dot(normal)
+				local slide = move - normal * move:Dot(normal)
+				local landed = from + into + slide * (1 - FRICTION)
 				local rel = landed - center
 				px[i], py[i], pz[i] = rel.X, rel.Y, rel.Z
 			end
 		end
+		-- Drops on a floor lose sideways speed, so splashes spread and then settle
+		-- instead of skating away. (A drop only "hits" the floor when moving into
+		-- it, so without this, sliding water kept almost all of its speed.)
+		if not gone and grounded > 0 then
+			grounded -= dt
+			px[i] = ox[i] + (px[i] - ox[i]) * (1 - GROUND_DRAG)
+			pz[i] = oz[i] + (pz[i] - oz[i]) * (1 - GROUND_DRAG)
+		end
+		self.grounded[i] = grounded
 		if gone then
 			-- Move the last drop into this slot (and its starting point too).
 			local last = n

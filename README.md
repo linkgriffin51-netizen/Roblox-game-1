@@ -44,6 +44,7 @@ Walk into a glowing doorway to travel to another world.
 - `src/first/Menu.client.luau`: the start menu (retro desktop with a liquid-glass "play" app) and the 5-second loading screen. Runs from ReplicatedFirst so it shows first.
 - `src/first/Glass.luau`: the liquid-glass look shared by every button and panel.
 - `src/client/Bokeh.luau`: while the inventory is open, the world goes out of focus and its lights become soft bokeh discs.
+- `src/server/WaterBending.server.luau` + `src/client/WaterBending.client.luau`: the Water Bending item (starts in your inventory). Hold it and tap to throw a ball of water, simulated by the water engine.
 - `src/client/Flowers.client.luau`: makes the dandelion stems sway and bend when you walk through them.
 - `src/client/Atmosphere.client.luau`: per-world lighting, the world title, and the white fade between worlds.
 - `src/client/`: also first-person camera bob, sprint / crouch, and the walk animation player.

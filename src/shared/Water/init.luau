@@ -272,6 +272,57 @@ function Water.splash(position: Vector3, velocity: Vector3?, amount: number?, co
 	end
 end
 
+-- Throw a ball of liquid: `amount` drops packed into a sphere of `radius`
+-- studs, all moving at `velocity`. After that the engine's physics takes over
+-- (it holds together in flight, falls, splashes and spreads, and ripples any
+-- lake it lands in). Used for water bending.
+local MAX_LAUNCHED = 6 -- most thrown balls alive at once (each is its own mesh)
+local launched: { any } = {}
+function Water.launch(position: Vector3, velocity: Vector3, amount: number?, radius: number?, color: Color3?)
+	if not started then
+		return nil
+	end
+	-- Trace roughly where it will fly, so its box can hold the whole trip.
+	local gravity = Vector3.new(0, -Settings.Gravity, 0)
+	local low, high = position, position
+	local point, speed = position, velocity
+	for _ = 1, 40 do -- up to 4 seconds, in tenths of a second
+		local nextPoint = point + speed * 0.1 + gravity * 0.005
+		local hit = workspace:Raycast(point, nextPoint - point, params :: RaycastParams)
+		point = if hit then hit.Position else nextPoint
+		low, high = low:Min(point), high:Max(point)
+		if hit then
+			break
+		end
+		speed += gravity * 0.1
+	end
+	local pad = Vector3.new(14, 10, 14) -- room for the splash to spread
+	local size = (high - low + pad * 2):Min(Vector3.new(500, 300, 500))
+	local body = newBody((low + high) / 2, size, color, nil)
+	bodies[body] = body
+
+	-- Too many at once? Let the oldest one go.
+	table.insert(launched, body)
+	while #launched > MAX_LAUNCHED do
+		local oldest = table.remove(launched, 1)
+		if bodies[oldest] then
+			oldest:destroy()
+			bodies[oldest] = nil
+		end
+	end
+
+	local count = math.max(8, math.floor((amount or 50) * tier.EmitScale + 0.5))
+	local ballRadius = radius or 1.1
+	for _ = 1, count do
+		local offset
+		repeat
+			offset = Vector3.new(math.random() * 2 - 1, math.random() * 2 - 1, math.random() * 2 - 1)
+		until offset.Magnitude <= 1
+		body:add(position + offset * ballRadius, velocity + offset * 0.6)
+	end
+	return body
+end
+
 -- Make rings on whatever lake is at `position`.
 function Water.ripple(position: Vector3, strength: number?)
 	local surface = surfaceAt(position)

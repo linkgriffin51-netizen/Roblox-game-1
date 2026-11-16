@@ -26,6 +26,9 @@
         },
         "InventoryMove": {
           "$className": "RemoteEvent"
+        },
+        "WaterShot": {
+          "$className": "RemoteEvent"
         }
       },
       "Animations": {
