@@ -49,8 +49,9 @@ local function giveCup(player: Player)
 	if not backpack or not character then
 		return
 	end
-	if backpack:FindFirstChild(cfg.ToolName) or character:FindFirstChild(cfg.ToolName) then
-		return
+	local inventory = player:FindFirstChild("Inventory")
+	if backpack:FindFirstChild(cfg.ToolName) or character:FindFirstChild(cfg.ToolName) or (inventory and inventory:FindFirstChild(cfg.ToolName)) then
+		return -- already has one somewhere (hotbar, hand or inventory)
 	end
 	toolTemplate:Clone().Parent = backpack
 end

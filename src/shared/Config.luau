@@ -28,6 +28,13 @@ Config.Camera = {
 	BobFrequency = 0.4, -- higher = quicker steps
 }
 
+-- Hotbar (bottom of the screen) and inventory (the glass button, top right).
+-- Items in the inventory are kept when you respawn.
+Config.Inventory = {
+	HotbarSlots = 6, -- most items in the hotbar at once
+	Capacity = 24, -- most items in the inventory
+}
+
 -- The iced coffee in everyone's hotbar.
 --   Tap (or click): take a sip.
 --   Hold, look where you want it to go, then let go: throw it.

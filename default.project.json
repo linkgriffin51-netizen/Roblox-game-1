@@ -20,6 +20,9 @@
         },
         "CoffeeThrow": {
           "$className": "RemoteEvent"
+        },
+        "InventoryMove": {
+          "$className": "RemoteEvent"
         }
       },
       "Animations": {
