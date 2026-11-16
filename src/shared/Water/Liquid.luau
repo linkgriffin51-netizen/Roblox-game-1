@@ -675,6 +675,27 @@ function Liquid.idle(self)
 	end
 end
 
+-- Switch to simple mode (a ball per drop) after something went wrong.
+function Liquid.toSimple(self, parent: Instance)
+	if self.balls then
+		return
+	end
+	if self.part then
+		self.part:Destroy()
+		self.part = nil
+	end
+	if self.mesh then
+		pcall(function()
+			self.mesh:Destroy()
+		end)
+		self.mesh = nil
+	end
+	self.balls = {}
+	self.ballsShown = 0
+	self.ballParent = parent
+	self.moveParts, self.moveFrames = {}, {}
+end
+
 function Liquid.destroy(self)
 	if self.part then
 		self.part:Destroy()

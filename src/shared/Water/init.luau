@@ -193,8 +193,16 @@ local function hitWater(from: Vector3, to: Vector3, speed: number): boolean
 	return false
 end
 
+-- Something went wrong building or updating water: note why (switches all
+-- water to simple mode) and carry on.
+local function failed(what: string, problem: any)
+	local reason = what .. ": " .. tostring(problem)
+	warn("[Water] " .. reason)
+	MeshUtil.noteFallback(reason)
+end
+
 local function newBody(center: Vector3, size: Vector3, color: Color3?, source: BasePart?)
-	return Liquid.new({
+	local options = {
 		center = center,
 		size = size,
 		color = color,
@@ -204,14 +212,27 @@ local function newBody(center: Vector3, size: Vector3, color: Color3?, source: B
 		params = params :: RaycastParams,
 		hitWater = hitWater,
 		source = source,
-	})
+	}
+	local ok, result = pcall(Liquid.new, options)
+	if ok then
+		return result
+	end
+	failed("making liquid", result)
+	return Liquid.new(options) -- simple mode now, so no meshes are tried
 end
 
 local function addSurface(part: Instance)
 	if not part:IsA("BasePart") or surfaces[part] or not part:IsDescendantOf(workspace) then
 		return
 	end
-	surfaces[part] = Surface.new(part, tier, visuals)
+	local ok, result = pcall(Surface.new, part, tier, visuals)
+	if not ok then
+		failed("making a water surface", result)
+		ok, result = pcall(Surface.new, part, tier, visuals) -- simple mode now
+	end
+	if ok then
+		surfaces[part] = result
+	end
 end
 
 local function removeSurface(part: Instance)
@@ -405,17 +426,8 @@ function Water.start()
 	rayParams.IgnoreWater = true
 	params = rayParams
 
-	CollectionService:GetInstanceAddedSignal(Water.SURFACE_TAG):Connect(addSurface)
-	CollectionService:GetInstanceRemovedSignal(Water.SURFACE_TAG):Connect(removeSurface)
-	for _, part in CollectionService:GetTagged(Water.SURFACE_TAG) do
-		addSurface(part)
-	end
-	CollectionService:GetInstanceAddedSignal(Water.EMITTER_TAG):Connect(addEmitter)
-	CollectionService:GetInstanceRemovedSignal(Water.EMITTER_TAG):Connect(removeEmitter)
-	for _, part in CollectionService:GetTagged(Water.EMITTER_TAG) do
-		addEmitter(part)
-	end
-
+	-- The update loop starts first, so water always moves even if setting up
+	-- the lakes and fountains below takes a while or goes wrong.
 	RunService.Heartbeat:Connect(function(dt)
 		dt = math.min(dt, 1 / 15)
 		local camera = workspace.CurrentCamera
@@ -428,7 +440,11 @@ function Water.start()
 			if not part.Parent then
 				removeSurface(part)
 			elseif (part.Position - eye).Magnitude - part.Size.Magnitude / 2 < Settings.SurfaceUpdateDistance then
-				surface:update(dt, eye)
+				local ok, problem = pcall(surface.update, surface, dt, eye)
+				if not ok then
+					failed("updating a water surface", problem)
+					surface:toSimple(visuals :: Folder)
+				end
 			end
 		end
 
@@ -439,7 +455,11 @@ function Water.start()
 			if typeof(key) == "Instance" and not key.Parent then
 				removeEmitter(key)
 			elseif near or body:count() > 0 and not body.source then
-				if not body:update(dt) then
+				local ok, keep = pcall(body.update, body, dt)
+				if not ok then
+					failed("updating liquid", keep)
+					body:toSimple(visuals :: Folder)
+				elseif not keep then
 					body:destroy()
 					bodies[key] = nil
 				end
@@ -448,6 +468,17 @@ function Water.start()
 			end
 		end
 	end)
+
+	CollectionService:GetInstanceAddedSignal(Water.SURFACE_TAG):Connect(addSurface)
+	CollectionService:GetInstanceRemovedSignal(Water.SURFACE_TAG):Connect(removeSurface)
+	for _, part in CollectionService:GetTagged(Water.SURFACE_TAG) do
+		addSurface(part)
+	end
+	CollectionService:GetInstanceAddedSignal(Water.EMITTER_TAG):Connect(addEmitter)
+	CollectionService:GetInstanceRemovedSignal(Water.EMITTER_TAG):Connect(removeEmitter)
+	for _, part in CollectionService:GetTagged(Water.EMITTER_TAG) do
+		addEmitter(part)
+	end
 end
 
 return Water

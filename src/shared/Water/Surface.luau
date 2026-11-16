@@ -383,6 +383,25 @@ function Surface.update(self, dt: number, camera: Vector3)
 	end
 end
 
+-- Switch to simple mode (a flat sheet) after something went wrong.
+function Surface.toSimple(self, parent: Instance)
+	if self.sheet then
+		return
+	end
+	if self.part then
+		self.part:Destroy()
+		self.part = nil
+	end
+	if self.mesh then
+		pcall(function()
+			self.mesh:Destroy()
+		end)
+		self.mesh = nil
+	end
+	local source = self.source
+	flatSheet(self, parent, attribute(source, "ShallowColor", Color3.fromRGB(122, 204, 212)), attribute(source, "DeepColor", Color3.fromRGB(24, 82, 112)))
+end
+
 function Surface.destroy(self)
 	if self.part then
 		self.part:Destroy()

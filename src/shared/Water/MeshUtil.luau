@@ -22,6 +22,9 @@ function MeshUtil.noteFallback(reason: string)
 end
 
 function MeshUtil.create(): EditableMesh?
+	if MeshUtil.fallbackReason then
+		return nil -- already in simple mode: keep all the water consistent
+	end
 	local ok, result = pcall(function()
 		return AssetService:CreateEditableMesh()
 	end)
@@ -61,9 +64,22 @@ end
 
 -- Makes a MeshPart that shows the mesh. Changes to the mesh show up straight away.
 function MeshUtil.part(mesh: EditableMesh, name: string): MeshPart?
-	local ok, result = pcall(function()
-		return AssetService:CreateMeshPartAsync(Content.fromObject(mesh))
+	-- Ask Roblox for the part, but don't wait more than a few seconds for it.
+	local done, ok, result = false, false, nil :: any
+	task.spawn(function()
+		ok, result = pcall(function()
+			return AssetService:CreateMeshPartAsync(Content.fromObject(mesh))
+		end)
+		done = true
 	end)
+	local startedAt = os.clock()
+	while not done and os.clock() - startedAt < 3 do
+		task.wait()
+	end
+	if not done then
+		result = "Roblox took too long to make the mesh part"
+		ok = false
+	end
 	if not ok or not result then
 		warn("[Water] Couldn't make a part for the water mesh: " .. tostring(result))
 		MeshUtil.noteFallback(tostring(result))
