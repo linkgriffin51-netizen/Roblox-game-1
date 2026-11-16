@@ -26,7 +26,7 @@ Built for phones first; keyboard and mouse also work.
 Walk into a glowing doorway to travel to another world.
 
 ## The worlds
-- **The Meadow** (start): an endless grassy plain with doors standing in the grass. It loops, so you can never reach the edge.
+- **The Meadow** (start): an endless grassy plain with doors standing in the grass, a fountain, and a pond you can swim in. It loops, so you can never reach the edge.
 - **The Playrooms**: an empty indoor play space with slides, a ball pit and a long corridor of arches.
 - **The Skyway**: a swerving glass tunnel through the clouds, with grass underfoot and bubbles in the air.
 - **The Blooming Line**: a station at golden hour, and a train with a meadow growing inside it.
@@ -47,6 +47,22 @@ Walk into a glowing doorway to travel to another world.
 - `src/client/Flowers.client.luau`: makes the dandelion stems sway and bend when you walk through them.
 - `src/client/Atmosphere.client.luau`: per-world lighting, the world title, and the white fade between worlds.
 - `src/client/`: also first-person camera bob, sprint / crouch, and the walk animation player.
+
+## Water engine
+`src/shared/Water/` is a self-contained water engine. It's used for the Meadow's fountain and swimmable pond, and it can be copied into any other Roblox game.
+
+- **Surfaces** (`Surface.luau`): lakes, ponds and pools with rolling waves, ripples that spread and bounce off the shore (people wading make them too), shallow-to-deep colour, foam, and reflections.
+- **Liquid** (`Liquid.luau`): water that pours, sprays and splashes. Hundreds of drops flow together like real liquid and are drawn as one smooth surface, not balls. Drops that fall into a lake disappear into it with a ripple.
+- **Quality**: `Config.Water.Quality` (`"Auto"` = Low on phones, Medium on computers). The detailed numbers are in `src/shared/Water/Settings.luau`.
+
+**Before publishing:** Creator Dashboard → your experience → turn on **Enable Mesh / Image APIs**. Without it the water is invisible in the live game (Studio works either way).
+
+Using it in code:
+- Server: `Water.createSurface{...}`, `Water.createEmitter{...}`, `Water.makeSwimmable(surface, terrain)`. See `Meadow.luau` for examples.
+- Client (after `Water.start()`): `Water.splash(position, velocity, amount)`, `Water.ripple(position, strength)`, `Water.levelAt(position)`.
+- No code: tag a part `WaterSurface` or `WaterEmitter`. The attributes are listed at the top of `src/shared/Water/init.luau`.
+
+If the poured water looks inside out (you can see through its near side), set `FlipLiquidFaces = true` in `Settings.luau`.
 
 ## Adding a world
 1. Add an entry to `Worlds.List` in `src/shared/Worlds.luau` (pick an Origin at least 3000 studs from the others).

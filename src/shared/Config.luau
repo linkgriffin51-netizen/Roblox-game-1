@@ -74,6 +74,13 @@ Config.Mobile = {
 	FogEnd = 0.8, -- how far you can see compared with computers (1 = same)
 }
 
+-- The water engine (src/shared/Water). "Auto" = Low on phones, Medium on
+-- computers. Other choices: "Low", "Medium", "High".
+-- More water settings are in src/shared/Water/Settings.luau.
+Config.Water = {
+	Quality = "Auto",
+}
+
 -- When the game starts, everything you left in Workspace is removed, so
 -- Workspace can be used as a place to look at assets while editing.
 -- Anything inside a Workspace folder named "Keep" stays in the game.
