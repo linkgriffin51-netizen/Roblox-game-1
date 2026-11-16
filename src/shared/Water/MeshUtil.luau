@@ -7,6 +7,20 @@ local MeshUtil = {}
 
 local warned = false
 
+-- When meshes can't be made, the engine falls back to simple water (drops drawn
+-- as little balls, lakes as flat sheets). `onFallback` is told why, once.
+MeshUtil.fallbackReason = nil :: string?
+MeshUtil.onFallback = nil :: ((reason: string) -> ())?
+function MeshUtil.noteFallback(reason: string)
+	if MeshUtil.fallbackReason then
+		return
+	end
+	MeshUtil.fallbackReason = reason
+	if MeshUtil.onFallback then
+		task.spawn(MeshUtil.onFallback, reason)
+	end
+end
+
 function MeshUtil.create(): EditableMesh?
 	local ok, result = pcall(function()
 		return AssetService:CreateEditableMesh()
@@ -14,9 +28,10 @@ function MeshUtil.create(): EditableMesh?
 	if ok and result then
 		return result
 	end
+	MeshUtil.noteFallback(tostring(result))
 	if not warned then
 		warned = true
-		warn("[Water] Couldn't create a mesh, so water is hidden. In a published game, turn on 'Enable Mesh / Image APIs' in the Creator Dashboard. (" .. tostring(result) .. ")")
+		warn("[Water] Couldn't create a mesh, so water is drawn in simple mode. In a published game, turn on 'Enable Mesh / Image APIs' in the Creator Dashboard. (" .. tostring(result) .. ")")
 	end
 	return nil
 end
@@ -51,6 +66,7 @@ function MeshUtil.part(mesh: EditableMesh, name: string): MeshPart?
 	end)
 	if not ok or not result then
 		warn("[Water] Couldn't make a part for the water mesh: " .. tostring(result))
+		MeshUtil.noteFallback(tostring(result))
 		return nil
 	end
 	local part = result :: MeshPart

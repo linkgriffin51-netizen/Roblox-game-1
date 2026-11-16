@@ -26,6 +26,32 @@ local function attribute(part: Instance, name: string, default: any): any
 	return value
 end
 
+-- Simple mode: a flat, see-through sheet of water (no waves), used when Roblox
+-- won't let us build meshes. Still looks like water from a distance.
+local function flatSheet(self, parent: Instance, shallow: Color3, deep: Color3)
+	local sheet = Instance.new("Part")
+	sheet.Name = self.source.Name .. "Surface"
+	sheet.Anchored = true
+	sheet.CanCollide = false
+	sheet.CanQuery = false
+	sheet.CanTouch = false
+	sheet.CastShadow = false
+	sheet.Material = Enum.Material.SmoothPlastic
+	sheet.Color = shallow:Lerp(deep, 0.45)
+	sheet.Transparency = self.baseTransparency
+	sheet.Reflectance = 0.2
+	if self.circle then
+		sheet.Shape = Enum.PartType.Cylinder
+		sheet.Size = Vector3.new(0.1, self.radius * 2, self.radius * 2)
+		sheet.CFrame = self:topCFrame() * CFrame.Angles(0, 0, math.pi / 2)
+	else
+		sheet.Size = Vector3.new(self.halfX * 2, 0.1, self.halfZ * 2)
+		sheet.CFrame = self:topCFrame()
+	end
+	sheet.Parent = parent
+	self.sheet = sheet
+end
+
 function Surface.new(source: BasePart, tier, parent: Instance)
 	local size = source.Size
 	local halfX, halfZ = size.X / 2, size.Z / 2
@@ -119,6 +145,7 @@ function Surface.new(source: BasePart, tier, parent: Instance)
 	-- Build the mesh.
 	local mesh = MeshUtil.create()
 	if not mesh then
+		flatSheet(self, parent, shallow, deep)
 		return self
 	end
 	self.mesh = mesh
@@ -189,6 +216,8 @@ function Surface.new(source: BasePart, tier, parent: Instance)
 		part.CFrame = self:topCFrame()
 		part.Parent = parent
 		self.part = part
+	else
+		flatSheet(self, parent, shallow, deep)
 	end
 	return self
 end
@@ -357,6 +386,9 @@ end
 function Surface.destroy(self)
 	if self.part then
 		self.part:Destroy()
+	end
+	if self.sheet then
+		self.sheet:Destroy()
 	end
 	if self.mesh then
 		self.mesh:Destroy()

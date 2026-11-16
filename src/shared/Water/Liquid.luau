@@ -70,6 +70,7 @@ function Liquid.new(options: Options)
 	self.ox, self.oy, self.oz = {}, {}, {}
 	self.field, self.cellVertex = {}, {}
 
+	self.color = options.color or Color3.fromRGB(150, 212, 236)
 	local mesh = MeshUtil.create()
 	if mesh then
 		self.mesh = mesh
@@ -77,10 +78,20 @@ function Liquid.new(options: Options)
 		local part = MeshUtil.part(mesh, "Liquid")
 		if part then
 			part.CFrame = CFrame.new(self.center)
-			self:setLook(part, options.color or Color3.fromRGB(150, 212, 236))
+			self:setLook(part, self.color)
 			part.Parent = options.parent
 			self.part = part
+		else
+			mesh:Destroy() -- no part to show it, so free it
+			self.mesh = nil
 		end
+	end
+	if not self.part then
+		-- Simple mode: each drop is drawn as a little ball (see drawDrops).
+		self.balls = {} :: { Part }
+		self.ballsShown = 0
+		self.ballParent = options.parent
+		self.moveParts, self.moveFrames = {}, {}
 	end
 	return self
 end
@@ -582,6 +593,52 @@ local function rebuild(self)
 	end
 end
 
+-- Simple mode: put a little ball on every drop (shrinking as it dries up).
+local BALL_SIZE = 0.75
+local function drawDrops(self)
+	local n, balls = self.n, self.balls
+	local parts, frames = self.moveParts, self.moveFrames
+	table.clear(parts)
+	table.clear(frames)
+	local center = self.center
+	for i = 1, n do
+		local ball = balls[i]
+		if not ball then
+			ball = Instance.new("Part")
+			ball.Name = "Drop"
+			ball.Shape = Enum.PartType.Ball
+			ball.Size = Vector3.new(BALL_SIZE, BALL_SIZE, BALL_SIZE)
+			ball.Anchored = true
+			ball.CanCollide = false
+			ball.CanQuery = false
+			ball.CanTouch = false
+			ball.CastShadow = false
+			self:setLook(ball, self.color)
+			ball.Parent = self.ballParent
+			balls[i] = ball
+		elseif i > self.ballsShown then
+			self:setLook(ball, self.color) -- was hidden; show it again
+		end
+		local left = MAX_LIFE - self.age[i]
+		local size = if left < FADE_TIME then BALL_SIZE * math.max(0.1, left / FADE_TIME) else BALL_SIZE
+		if ball.Size.X ~= size then
+			ball.Size = Vector3.new(size, size, size)
+		end
+		parts[i] = ball
+		frames[i] = CFrame.new(center.X + self.px[i], center.Y + self.py[i], center.Z + self.pz[i])
+	end
+	for i = n + 1, self.ballsShown do
+		local ball = balls[i]
+		if ball then
+			ball.Transparency = 1
+		end
+	end
+	self.ballsShown = n
+	if n > 0 then
+		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
 -------------------------------------------------------------------------------
 -- Running
 -------------------------------------------------------------------------------
@@ -591,6 +648,9 @@ function Liquid.update(self, dt: number): boolean
 	while self.clock >= STEP do
 		self.clock -= STEP
 		step(self, STEP)
+	end
+	if self.balls then
+		drawDrops(self)
 	end
 	self.meshClock += dt
 	if self.meshClock >= 1 / self.tier.LiquidMeshRate then
@@ -618,6 +678,11 @@ end
 function Liquid.destroy(self)
 	if self.part then
 		self.part:Destroy()
+	end
+	if self.balls then
+		for _, ball in self.balls do
+			ball:Destroy()
+		end
 	end
 	if self.mesh then
 		self.mesh:Destroy()

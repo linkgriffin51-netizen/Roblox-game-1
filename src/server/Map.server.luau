@@ -21,7 +21,13 @@ end
 if Config.Workspace.CleanOnStart then
 	for _, child in workspace:GetChildren() do
 		local isCharacter = Players:GetPlayerFromCharacter(child) ~= nil
-		local keep = child:IsA("Terrain") or child:IsA("Camera") or child.Name == Config.Workspace.KeepFolderName or isCharacter
+		-- Keep: terrain, the camera, the Keep folder, characters, and anything our
+		-- own scripts made at start-up (marked "Runtime"; scripts start in any order).
+		local keep = child:IsA("Terrain")
+			or child:IsA("Camera")
+			or child.Name == Config.Workspace.KeepFolderName
+			or isCharacter
+			or child:GetAttribute("Runtime") == true
 		if not keep then
 			-- Switch off any scripts first so nothing inside keeps running.
 			for _, descendant in child:GetDescendants() do

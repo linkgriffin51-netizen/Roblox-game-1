@@ -17,6 +17,7 @@ local SIP = 1 / cfg.Sips
 
 local thrownFolder = Instance.new("Folder")
 thrownFolder.Name = "ThrownCoffee"
+thrownFolder:SetAttribute("Runtime", true) -- so the start-up Workspace clean-up keeps it
 thrownFolder.Parent = workspace
 
 -------------------------------------------------------------------------------

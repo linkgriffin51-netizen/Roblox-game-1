@@ -322,10 +322,15 @@ local puddles: { Puddle } = {}
 
 local dropParams = RaycastParams.new()
 dropParams.FilterType = Enum.RaycastFilterType.Exclude
-local thrownFolder = workspace:WaitForChild("ThrownCoffee")
+-- The server's folder of thrown cups. Found in the background, so nothing in
+-- this script ever waits on it (it used to, and that froze hold-to-throw).
+local thrownFolder: Instance? = nil
 
 local function refreshDropFilter()
-	local ignore: { Instance } = { fx, thrownFolder }
+	local ignore: { Instance } = { fx }
+	if thrownFolder then
+		table.insert(ignore, thrownFolder)
+	end
 	for _, other in Players:GetPlayers() do
 		if other.Character then
 			table.insert(ignore, other.Character)
@@ -441,10 +446,14 @@ local function watchCup(cup: Instance)
 		lastFill = fill
 	end)
 end
-thrownFolder.ChildAdded:Connect(watchCup)
-for _, cup in thrownFolder:GetChildren() do
-	watchCup(cup)
-end
+task.spawn(function()
+	local folder = workspace:WaitForChild("ThrownCoffee")
+	thrownFolder = folder
+	folder.ChildAdded:Connect(watchCup)
+	for _, cup in folder:GetChildren() do
+		watchCup(cup)
+	end
+end)
 
 local function launchDrop(drop: Drop): boolean
 	local cup = drop.cup

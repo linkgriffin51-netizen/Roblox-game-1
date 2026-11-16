@@ -14,7 +14,8 @@
 	     (or tag your own parts, see below).
 	  3. In a LocalScript: require(ReplicatedStorage.<path>.Water).start()
 	  4. Published games: Creator Dashboard > your experience > turn on
-	     "Enable Mesh / Image APIs". Without it the water is invisible.
+	     "Enable Mesh / Image APIs". Without it the water is drawn in simple
+	     mode (drops as little balls, lakes as flat sheets). See Water.onFallback.
 
 	TAGGING YOUR OWN PARTS (no code needed on the server)
 	  Surface: an anchored part tagged "WaterSurface". Its top face is the water
@@ -30,6 +31,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local MeshUtil = require(script.MeshUtil)
 local Settings = require(script.Settings)
 local Surface = require(script.Surface)
 local Liquid = require(script.Liquid)
@@ -321,6 +323,16 @@ function Water.launch(position: Vector3, velocity: Vector3, amount: number?, rad
 		body:add(position + offset * ballRadius, velocity + offset * 0.6)
 	end
 	return body
+end
+
+-- Called once (with Roblox's reason) if meshes can't be made and the water is
+-- being drawn in simple mode. In a published game the usual reason is that
+-- "Enable Mesh / Image APIs" is switched off.
+function Water.onFallback(callback: (reason: string) -> ())
+	MeshUtil.onFallback = callback
+	if MeshUtil.fallbackReason then
+		task.spawn(callback, MeshUtil.fallbackReason)
+	end
 end
 
 -- Make rings on whatever lake is at `position`.
