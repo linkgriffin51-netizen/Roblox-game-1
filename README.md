@@ -21,7 +21,7 @@ Built for phones first; keyboard and mouse also work.
 | Throw coffee | Hold, look where to throw, let go | Hold click, aim, release |
 | Hold an item | Tap it in the hotbar | Click it, or 1-6 |
 | Inventory | Glass button, top right | Tab or B |
-| Move items | With the inventory open, tap an item to send it to the hotbar or put it away | Same, with clicks |
+| Move items | With the inventory open, drag to spin the orb; tap an item to send it to the hotbar, or a hotbar item to put it away | Same, with the mouse |
 
 Walk into a glowing doorway to travel to another world.
 
@@ -40,6 +40,7 @@ Walk into a glowing doorway to travel to another world.
 - `src/server/Coffee.server.luau` + `src/shared/CoffeeCup.luau`: the iced coffee item, sips, throwing, the lid popping and pouring.
 - `src/client/Coffee.client.luau`: tap / hold controls, the cup in front of the camera, the aiming arc, and spilled-coffee drops and puddles.
 - `src/server/Inventory.server.luau` + `src/client/Inventory.client.luau`: the hotbar, the inventory button and window (inventory survives respawning).
+- `src/client/InventoryOrb.luau` + `src/shared/OrbMath.luau`: the inventory as a spinning glass orb; slots near the middle rise into bubbles.
 - `src/client/Glass.luau`: the liquid-glass look shared by all the buttons and panels.
 - `src/client/Flowers.client.luau`: makes the dandelion stems sway and bend when you walk through them.
 - `src/client/Atmosphere.client.luau`: per-world lighting, the world title, and the white fade between worlds.

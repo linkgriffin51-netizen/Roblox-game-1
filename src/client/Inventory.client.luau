@@ -1,5 +1,5 @@
 -- The hotbar (bottom of the screen), the glass inventory button (top right),
--- and the inventory window it opens.
+-- and the glass inventory orb it opens (see InventoryOrb).
 --   Inventory closed: tap a hotbar item to hold it (tap again to put it down).
 --   Inventory open:   tap an inventory item to move it to the hotbar,
 --                     tap a hotbar item to put it away in the inventory.
@@ -120,83 +120,53 @@ local invButtonHit = invisibleButton(invButtonContent)
 Glass.pressable(invButtonHit, invButton)
 
 -------------------------------------------------------------------------------
--- Inventory window
+-- Inventory orb (opens in the middle of the screen)
 -------------------------------------------------------------------------------
-local window, windowContent = Glass.panel({
-	name = "InventoryWindow",
-	size = UDim2.fromScale(0.72, 0.68),
-	position = UDim2.fromScale(0.5, 0.47),
-	anchor = Vector2.new(0.5, 0.5),
-	radius = 28,
-	top = Color3.fromRGB(236, 248, 255),
-	bottom = Color3.fromRGB(150, 210, 250),
-	opacity = 0.55,
-	parent = gui,
-})
-window.Visible = false
-local sizeLimit = Instance.new("UISizeConstraint")
-sizeLimit.MaxSize = Vector2.new(760, 470)
-sizeLimit.MinSize = Vector2.new(300, 220)
-sizeLimit.Parent = window
-local windowScale = Instance.new("UIScale")
-windowScale.Parent = window
+local InventoryOrb = require(script.Parent.InventoryOrb)
 
-local title = label(windowContent, "inventory", UDim2.new(1, -120, 0, 40), UDim2.fromOffset(24, 12), if isPhone then 26 else 30)
-title.TextXAlignment = Enum.TextXAlignment.Left
-local countLabel = label(windowContent, "", UDim2.new(0, 120, 0, 40), UDim2.new(1, -178, 0, 12), 18)
-countLabel.TextXAlignment = Enum.TextXAlignment.Right
+local overlay = Instance.new("Frame")
+overlay.Name = "InventoryOverlay"
+overlay.BackgroundTransparency = 1
+overlay.Size = UDim2.fromScale(1, 1)
+overlay.Visible = false
+overlay.Parent = gui
+
+-- Big enough to search comfortably, small enough to fit on a phone in landscape.
+local orbRadius = math.clamp(math.min(viewport.X, viewport.Y) * (if isPhone then 0.34 else 0.3), 110, 230)
+local orb = InventoryOrb.new(overlay, cfg.Capacity, orbRadius)
+
+label(overlay, "inventory", UDim2.fromOffset(300, 40), UDim2.new(0.5, -150, 0.5, -orbRadius - 70), if isPhone then 26 else 30)
+local countLabel = label(overlay, "", UDim2.fromOffset(300, 20), UDim2.new(0.5, -150, 0.5, -orbRadius - 34), 16)
 countLabel.TextTransparency = 0.15
+local hint = label(overlay, "", UDim2.fromOffset(420, 22), UDim2.new(0.5, -210, 0.5, orbRadius + 44), 15)
+hint.TextTransparency = 0.15
 
--- Round close button.
+-- Round glass close button, up and to the right of the orb.
 local closeHolder, closeContent = Glass.panel({
 	name = "Close",
-	size = UDim2.fromOffset(38, 38),
-	position = UDim2.new(1, -16, 0, 14),
-	anchor = Vector2.new(1, 0),
+	size = UDim2.fromOffset(42, 42),
+	position = UDim2.new(0.5, orbRadius * 0.8, 0.5, -orbRadius * 0.8),
+	anchor = Vector2.new(0.5, 0.5),
 	radius = 999,
 	top = Glass.AERO_LIGHT,
 	bottom = Glass.AERO_BLUE,
-	opacity = 0.9,
-	shadow = false,
-	parent = windowContent,
+	opacity = 0.92,
+	parent = overlay,
 })
-closeHolder.ZIndex = 6
-label(closeContent, "×", UDim2.fromScale(1, 1), UDim2.new(0, 0, 0, -2), 28)
+closeHolder.ZIndex = 300
+for _, angle in { 45, -45 } do
+	local bar = Instance.new("Frame")
+	bar.BackgroundColor3 = Color3.new(1, 1, 1)
+	bar.BorderSizePixel = 0
+	bar.AnchorPoint = Vector2.new(0.5, 0.5)
+	bar.Position = UDim2.fromScale(0.5, 0.5)
+	bar.Size = UDim2.new(0.5, 0, 0, 3)
+	bar.Rotation = angle
+	bar.ZIndex = 6
+	bar.Parent = closeContent
+end
 local closeHit = invisibleButton(closeContent)
 Glass.pressable(closeHit, closeHolder)
-
-local hint = label(windowContent, "", UDim2.new(1, -48, 0, 22), UDim2.new(0, 24, 1, -34), 15)
-hint.TextXAlignment = Enum.TextXAlignment.Left
-hint.TextTransparency = 0.2
-
-local grid = Instance.new("ScrollingFrame")
-grid.Name = "Items"
-grid.BackgroundTransparency = 1
-grid.BorderSizePixel = 0
-grid.Position = UDim2.fromOffset(18, 62)
-grid.Size = UDim2.new(1, -36, 1, -104)
-grid.ScrollBarThickness = 4
-grid.ScrollBarImageColor3 = Color3.new(1, 1, 1)
-grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
-grid.CanvasSize = UDim2.new()
-grid.ZIndex = 5
-grid.Parent = windowContent
-local layout = Instance.new("UIGridLayout")
-layout.CellSize = if isPhone then UDim2.fromOffset(84, 100) else UDim2.fromOffset(100, 118)
-layout.CellPadding = UDim2.fromOffset(12, 12)
-layout.SortOrder = Enum.SortOrder.LayoutOrder
-layout.Parent = grid
-local gridPadding = Instance.new("UIPadding")
-gridPadding.PaddingTop = UDim.new(0, 8)
-gridPadding.PaddingLeft = UDim.new(0, 8)
-gridPadding.PaddingRight = UDim.new(0, 8)
-gridPadding.PaddingBottom = UDim.new(0, 12)
-gridPadding.Parent = grid
-
-local emptyLabel = label(grid, "", UDim2.new(1, -16, 0, 60), UDim2.fromOffset(0, 0), 17)
-emptyLabel.TextWrapped = true
-emptyLabel.Text = "nothing in here yet\ntap an item in your hotbar to put it away"
-emptyLabel.TextTransparency = 0.15
 
 -------------------------------------------------------------------------------
 -- Hotbar (bottom middle)
@@ -297,6 +267,12 @@ local function moveToHotbar(tool: Tool, tile: GuiObject)
 	MoveEvent:FireServer(tool, "Hotbar")
 end
 
+orb.onTap = function(tool: Tool?, slot: Frame)
+	if tool then
+		moveToHotbar(tool, slot)
+	end
+end
+
 local function itemTile(tool: Tool, size: UDim2, selected: boolean): (Frame, TextButton)
 	local tile, content = Glass.panel({
 		name = tool.Name,
@@ -346,27 +322,16 @@ function refresh()
 		tile.Parent = hotbar
 	end
 
-	-- Inventory window
-	for _, child in grid:GetChildren() do
-		if child:IsA("GuiObject") and child ~= emptyLabel then
-			child:Destroy()
-		end
-	end
+	-- Inventory orb
 	local stored = inventoryTools()
-	emptyLabel.Visible = #stored == 0
 	countLabel.Text = #stored .. " / " .. cfg.Capacity
-	hint.Text = "tap an item to move it to your hotbar"
-	for index, tool in stored do
-		local tile, hit = itemTile(tool, UDim2.fromScale(1, 1), false)
-		tile.LayoutOrder = index
-		local name = label(tile, string.lower(tool.Name), UDim2.new(1, -8, 0, 18), UDim2.new(0, 4, 1, -22), 14)
-		name.ZIndex = 6
-		name.TextTruncate = Enum.TextTruncate.AtEnd
-		hit.Activated:Connect(function()
-			moveToHotbar(tool, tile)
-		end)
-		tile.Parent = grid
-	end
+	hint.Text = if #stored == 0
+		then "nothing in here yet - tap a hotbar item to put it away"
+		else "drag to spin - tap an item to move it to your hotbar"
+	orb:setItems(stored, function(tool: Tool, parent: GuiObject): ViewportFrame
+		local preview = Glass.preview(tool, parent)
+		return preview
+	end)
 end
 
 -- Redraw (once) whenever items move around.
@@ -415,18 +380,14 @@ blur.Parent = Lighting
 local function setOpen(value: boolean)
 	open = value
 	local fast = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(blur, fast, { Size = if open then 14 else 0 }):Play()
+	orb:setOpen(open)
 	if open then
-		window.Visible = true
-		windowScale.Scale = 0.88
-		TweenService:Create(windowScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		TweenService:Create(blur, fast, { Size = 14 }):Play()
+		overlay.Visible = true
 	else
-		TweenService:Create(blur, fast, { Size = 0 }):Play()
-		local shrink = TweenService:Create(windowScale, fast, { Scale = 0.9 })
-		shrink:Play()
-		shrink.Completed:Connect(function()
+		task.delay(0.2, function()
 			if not open then
-				window.Visible = false
+				overlay.Visible = false
 			end
 		end)
 	end
@@ -466,9 +427,10 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 end)
 
--- Item previews slowly turn while the inventory is open.
-RunService.RenderStepped:Connect(function()
-	if open then
+-- Hotbar previews slowly turn, and the orb moves, while the inventory is open.
+RunService.RenderStepped:Connect(function(dt)
+	if overlay.Visible then
+		orb:update(dt)
 		local angle = os.clock() * 0.8
 		for index, turn in spinners do
 			turn(angle + index * 0.7)
