@@ -11,13 +11,13 @@ local TravelEvent = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Trav
 -- The imported dandelion model. It belongs in ReplicatedStorage, but if it was
 -- left in Workspace after importing, rescue it before Workspace is cleared.
 local ServerStorage = game:GetService("ServerStorage")
-local dandelionModel = ReplicatedStorage:FindFirstChild("Dandelions") or workspace:FindFirstChild("Dandelions")
+local dandelionModel = Kit.findImported({ ReplicatedStorage, ServerStorage, workspace }, "dandelion")
 if dandelionModel and dandelionModel.Parent == workspace then
 	dandelionModel.Parent = ServerStorage
 end
 -- Same for the 3D inventory orb (players' devices need it, so it goes to ReplicatedStorage).
-local orbModel = workspace:FindFirstChild("InventoryOrb")
-if orbModel and not ReplicatedStorage:FindFirstChild("InventoryOrb") then
+local orbModel = Kit.findImported({ workspace }, "inventoryorb")
+if orbModel and orbModel.Parent == workspace then
 	orbModel.Parent = ReplicatedStorage
 end
 
@@ -68,7 +68,9 @@ local assets = {
 	dandelions = if dandelionModel then Kit.dandelionVariants(dandelionModel) else nil,
 }
 if not assets.dandelions then
-	warn("[Flowers] No 'Dandelions' model in ReplicatedStorage, so the train has simple flowers. See the README to import it.")
+	-- Say what was found, so it's clear whether the model is missing or has the wrong parts.
+	local _, seen = Kit.findImported({ ReplicatedStorage, ServerStorage, workspace }, "~~none~~")
+	warn("[Flowers] Dandelion model not used (found: " .. (if dandelionModel then dandelionModel:GetFullName() .. ", but no Dandelion*_Leaves / _Stems parts inside it" else "nothing matching 'dandelion'") .. "). Items seen: " .. table.concat(seen, ", "))
 end
 
 local built: { [string]: WorldInfo } = {}

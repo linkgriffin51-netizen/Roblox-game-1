@@ -144,6 +144,28 @@ local function bounds(part: BasePart): (Vector3, Vector3)
 	return low, high
 end
 
+-- Finds an imported model by name, searching everywhere under the given roots
+-- (so it still works if Studio put it in a folder, or added a suffix). Case
+-- doesn't matter. Returns nil and the names it did see if nothing matches.
+function Kit.findImported(roots: { Instance }, wanted: string): (Instance?, { string })
+	local seen = {}
+	local needle = string.lower(wanted)
+	for _, root in roots do
+		for _, descendant in root:GetDescendants() do
+			if descendant:IsA("Model") or descendant:IsA("Folder") then
+				local name = string.lower(descendant.Name)
+				if name == needle or string.find(name, needle, 1, true) then
+					return descendant, seen
+				end
+				if #seen < 12 then
+					table.insert(seen, descendant:GetFullName())
+				end
+			end
+		end
+	end
+	return nil, seen
+end
+
 -- Finds the Leaves / Stems pairs inside the imported Dandelions model.
 function Kit.dandelionVariants(template: Instance): { DandelionVariant }?
 	local variants: { DandelionVariant } = {}

@@ -7,6 +7,26 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Glass = require(game:GetService("ReplicatedFirst"):WaitForChild("Glass"))
+
+-- Same search as the server's: any model with a matching name, case-insensitive.
+local function Kit_findImported(roots: { Instance }, wanted: string): (Instance?, { string })
+	local seen = {}
+	local needle = string.lower(wanted)
+	for _, root in roots do
+		for _, descendant in root:GetDescendants() do
+			if descendant:IsA("Model") or descendant:IsA("Folder") then
+				local name = string.lower(descendant.Name)
+				if name == needle or string.find(name, needle, 1, true) then
+					return descendant, seen
+				end
+				if #seen < 12 then
+					table.insert(seen, descendant:GetFullName())
+				end
+			end
+		end
+	end
+	return nil, seen
+end
 local OrbMath = require(ReplicatedStorage.Shared.OrbMath)
 
 local Orb = {}
@@ -37,8 +57,9 @@ local function make3DOrb(parent: Instance, zIndex: number): (ViewportFrame?, ((C
 	if not game:IsLoaded() then
 		game.Loaded:Wait() -- make sure everything in ReplicatedStorage has arrived
 	end
-	local template = ReplicatedStorage:FindFirstChild(MODEL_NAME)
+	local template, seen = Kit_findImported({ ReplicatedStorage }, MODEL_NAME)
 	if not template then
+		warn("[InventoryOrb] Orb model not found (wanted '" .. MODEL_NAME .. "' in ReplicatedStorage). Items seen: " .. table.concat(seen, ", "))
 		return nil, nil
 	end
 	local model = Instance.new("Model")
