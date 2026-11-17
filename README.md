@@ -84,8 +84,9 @@ To use it:
 3. Publish. If it's missing, the train falls back to simple ball flowers and Output shows a warning.
 
 ### Inventory orb (the 3D orb inside the inventory)
-`assets/source/InventoryOrb.glb` is your orb model, slimmed for phones (about 10,800 triangles instead
-of 54,000). Each part's colour and see-through-ness is set in `src/client/InventoryOrb.luau` (`LOOKS`).
+`assets/source/InventoryOrb.glb` is your orb model, slimmed for phones (about 10,000 triangles instead
+of 54,000), with a clownfish swimming in the middle in place of the ribbons and pearl. Each part's
+colour and see-through-ness is set in `src/client/InventoryOrb.luau` (`LOOKS`).
 
 To use it:
 1. In Studio: **Home → Import 3D**, pick `InventoryOrb.glb`, click **Import**.

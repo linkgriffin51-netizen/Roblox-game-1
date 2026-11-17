@@ -14,16 +14,20 @@ Orb.__index = Orb
 
 -- The 3D orb model (imported in Studio as "InventoryOrb" into ReplicatedStorage;
 -- see the README). Each part's colour and see-through-ness is set here by name,
--- so the shell and core let you see the ribbons, bubbles and pearl inside.
+-- so the shell and core let you see the bubbles and the clownfish inside.
 local MODEL_NAME = "InventoryOrb"
 local LOOKS = {
-	{ prefix = "Pearlescent_Liquid_Glass", color = Color3.fromRGB(176, 222, 255), transparency = 0.62 },
-	{ prefix = "Translucent_Aqua_Core", color = Color3.fromRGB(58, 150, 240), transparency = 0.74 },
-	{ prefix = "Flowing_Liquid_Ribbon_1", color = Color3.fromRGB(46, 145, 235), transparency = 0.2 },
-	{ prefix = "Flowing_Liquid_Ribbon_2", color = Color3.fromRGB(96, 168, 240), transparency = 0.25 },
-	{ prefix = "Flowing_Liquid_Ribbon_3", color = Color3.fromRGB(24, 124, 230), transparency = 0.2 },
+	{ prefix = "Pearlescent_Liquid_Glass", color = Color3.fromRGB(176, 222, 255), transparency = 0.7 },
+	{ prefix = "Translucent_Aqua_Core", color = Color3.fromRGB(58, 150, 240), transparency = 0.88 }, -- clear enough to see the fish
 	{ prefix = "Bubble_Glass", color = Color3.fromRGB(205, 238, 255), transparency = 0.4 },
-	{ prefix = "Opalescent_Center_Pearl", color = Color3.fromRGB(236, 246, 255), transparency = 0 },
+	-- The clownfish swimming in the middle.
+	{ prefix = "Clownfish_Body", color = Color3.fromRGB(255, 100, 10), transparency = 0 },
+	{ prefix = "Clownfish_Stripes", color = Color3.fromRGB(250, 250, 250), transparency = 0 },
+	{ prefix = "Clownfish_Edges", color = Color3.fromRGB(18, 18, 22), transparency = 0 },
+	{ prefix = "Clownfish_FinEdges", color = Color3.fromRGB(18, 18, 22), transparency = 0 },
+	{ prefix = "Clownfish_Fins", color = Color3.fromRGB(255, 120, 20), transparency = 0 },
+	{ prefix = "Clownfish_EyeWhites", color = Color3.fromRGB(245, 245, 245), transparency = 0 },
+	{ prefix = "Clownfish_Pupils", color = Color3.fromRGB(10, 10, 12), transparency = 0 },
 }
 
 -- Puts a copy of the 3D orb in a ViewportFrame that exactly fills the orb's
@@ -80,7 +84,7 @@ local function make3DOrb(parent: Instance, zIndex: number): (ViewportFrame?, ((C
 	viewport.Position = UDim2.fromScale(0.5, 0.5)
 	viewport.Size = UDim2.fromScale(1, 1)
 	viewport.ZIndex = zIndex
-	viewport.Ambient = Color3.fromRGB(176, 198, 222)
+	viewport.Ambient = Color3.fromRGB(205, 205, 210) -- neutral, so the fish stays orange
 	viewport.LightColor = Color3.new(1, 1, 1)
 	viewport.LightDirection = Vector3.new(-0.5, -1, -0.6)
 	model.Parent = viewport
