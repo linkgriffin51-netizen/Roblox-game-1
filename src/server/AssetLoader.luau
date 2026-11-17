@@ -43,6 +43,21 @@ function AssetLoader.dandelions(): Instance?
 	return dandelions
 end
 
+local bubbleGun: Instance? = nil
+local bubbleGunLoaded = false
+
+-- The bubble gun model, loaded once (yields while it loads). nil if no ID is set.
+function AssetLoader.bubbleGun(): Instance?
+	if not bubbleGunLoaded then
+		bubbleGunLoaded = true
+		local id = Config.Assets.BubbleGunId
+		if id then
+			bubbleGun = load(id, "Bubble Gun")
+		end
+	end
+	return bubbleGun
+end
+
 -- Loads the inventory orb in the background and places it in ReplicatedStorage,
 -- where every player's inventory looks for it. Nothing waits on this.
 function AssetLoader.startOrb()

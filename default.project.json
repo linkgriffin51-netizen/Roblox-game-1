@@ -29,6 +29,9 @@
         },
         "WaterShot": {
           "$className": "RemoteEvent"
+        },
+        "BubbleShot": {
+          "$className": "RemoteEvent"
         }
       },
       "Animations": {

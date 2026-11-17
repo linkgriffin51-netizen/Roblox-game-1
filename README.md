@@ -88,6 +88,11 @@ Without IDs, the game uses a copy of each model that's in the place (`Replicated
 2. Import it into Studio and upload it to **Toolbox → My Models**.
 3. Send Claude the asset ID; it goes in `Config.Assets` in `src/shared/Config.luau`.
 
+### Bubble gun
+`assets/source/BubbleGun.glb` is the bubble blowing gun (green body, blue accents, smooth shapes, about 12,800 triangles).
+Upload it to **Toolbox → My Models**, send Claude the ID, and it goes in `Config.Assets.BubbleGunId`.
+Until then a plain placeholder gun is used and the Output window says so. Every player starts with the gun in their inventory.
+
 ## Workspace is a scratch area
 When the game starts, everything left in **Workspace** is removed, so you can drop assets there to look at
 them or export them. To keep something in the game, put it in a Workspace folder named **Keep**.

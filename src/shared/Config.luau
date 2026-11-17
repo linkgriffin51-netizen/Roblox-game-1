@@ -80,6 +80,21 @@ Config.Mobile = {
 Config.Assets = {
 	DandelionsId = 109627743586179,
 	InventoryOrbId = 136586208372378,
+	BubbleGunId = nil, -- paste the Toolbox asset ID of BubbleGun.glb here
+}
+
+-- Bubble blowing gun: starts in your inventory. Hold to keep blowing bubbles.
+Config.BubbleGun = {
+	ToolName = "Bubble Gun",
+	FireRate = 0.22, -- seconds between bubbles while holding
+	Speed = 24, -- studs per second as a bubble leaves the gun
+	Spread = 0.08, -- how far off-aim each bubble may go (0 = exactly where you look)
+	Rise = 1.6, -- how fast bubbles drift upward once they've slowed
+	Drag = 1.8, -- how quickly they slow down after leaving the gun
+	SizeMin = 0.6, -- bubble diameter, studs
+	SizeMax = 1.5,
+	Life = 4.2, -- seconds before a bubble floats away and pops on its own
+	MaxBubbles = 90, -- most bubbles on screen at once (per player's device)
 }
 
 -- Water bending: an item every player starts with in their inventory.
