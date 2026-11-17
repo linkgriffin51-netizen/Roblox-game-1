@@ -63,6 +63,13 @@ Config.Mobile = {
 	FogEnd = 0.8, -- how far you can see compared with computers (1 = same)
 }
 
+-- Sounds, loaded by Roblox audio asset ID (upload the file at create.roblox.com
+-- > Creations > Audio, then paste the number). nil = that sound stays silent.
+Config.Sounds = {
+	GlassTinkId = nil, -- the soft glass tink when an inventory slot settles back onto the orb
+	GlassTinkVolume = 0.3, -- keep it gentle
+}
+
 -- Your uploaded 3D models, loaded by ID from Toolbox > My Models. Paste the
 -- number from each model's page in place of nil. Leave nil to use a copy that's
 -- in the place instead (see the README).

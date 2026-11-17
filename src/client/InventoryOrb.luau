@@ -28,6 +28,7 @@ local function Kit_findImported(roots: { Instance }, wanted: string): (Instance?
 	return nil, seen
 end
 local OrbMath = require(ReplicatedStorage.Shared.OrbMath)
+local Config = require(ReplicatedStorage.Shared.Config)
 
 local Orb = {}
 Orb.__index = Orb
@@ -175,6 +176,10 @@ function Orb.new(parent: Instance, slotCount: number, radius: number)
 	self.spinX, self.spinY = 0, 0 -- leftover spin after a drag (radians per second)
 	self.idleFor = 0
 	self.items = {} :: { Tool? }
+	self.armed = {} :: { [number]: boolean } -- slots that are currently popped out and will tink when they settle
+	self.lastTinkAt = 0
+	self.tinks = {} :: { Sound }
+	self.nextTink = 1
 	self.onTap = nil :: ((tool: Tool?, slot: Frame) -> ())?
 	self.layout = {} :: { OrbMath.Slot }
 
@@ -192,6 +197,18 @@ function Orb.new(parent: Instance, slotCount: number, radius: number)
 	holder.Visible = false
 	holder.Parent = parent
 	self.holder = holder
+	-- A few sounds in a ring, so quick tinks can overlap instead of cutting each other off.
+	local tinkId = Config.Sounds.GlassTinkId
+	if tinkId then
+		for i = 1, 4 do
+			local sound = Instance.new("Sound")
+			sound.Name = "GlassTink" .. i
+			sound.SoundId = "rbxassetid://" .. tostring(tinkId)
+			sound.Volume = Config.Sounds.GlassTinkVolume
+			sound.Parent = holder
+			self.tinks[i] = sound
+		end
+	end
 	self.scale = Instance.new("UIScale")
 	self.scale.Parent = holder
 
@@ -451,6 +468,28 @@ function Orb.setOpen(self, open: boolean)
 	end
 end
 
+-- A soft glass tink each time a slot that was popped out settles back flat onto
+-- the orb (as it's turned away from the middle).
+function Orb._tinkCheck(self)
+	local now = os.clock()
+	for index, slot in self.layout do
+		if slot.lift >= 0.18 then
+			self.armed[index] = true
+		elseif self.armed[index] and slot.lift <= 0.03 then
+			self.armed[index] = false
+			-- Only slots you can see, and not too many at once.
+			if slot.depth > 0.25 and #self.tinks > 0 and now - self.lastTinkAt > 0.05 and self.holder.Visible then
+				self.lastTinkAt = now
+				local sound = self.tinks[self.nextTink]
+				self.nextTink = self.nextTink % #self.tinks + 1
+				sound.PlaybackSpeed = 0.9 + math.random() * 0.45 -- each one a slightly different pitch
+				sound.Volume = Config.Sounds.GlassTinkVolume * (0.7 + math.random() * 0.3)
+				sound:Play()
+			end
+		end
+	end
+end
+
 -- Call every frame while the orb is showing.
 function Orb.update(self, dt: number)
 	-- Leftover spin slowly dies away; when nobody's touching it, it idles round.
@@ -465,6 +504,7 @@ function Orb.update(self, dt: number)
 		self.turnOrb(self.rotation)
 	end
 	self.layout = OrbMath.layout(self.rotation, self.points, self.radius)
+	self:_tinkCheck()
 	local size = self.slotSize
 	for index, slot in self.layout do
 		local view = self.slots[index]
