@@ -83,6 +83,11 @@ The game loads these straight from your Toolbox **My Models** by asset ID; nothi
 
 Without IDs, the game uses a copy of each model that's in the place (`ReplicatedStorage`, any folder). If neither is found, the train uses simple flowers and the inventory uses the flat orb, and the Output window says which.
 
+## Adding a 3D model (the workflow)
+1. Claude makes the model file and puts it in `assets/source/`.
+2. Import it into Studio and upload it to **Toolbox → My Models**.
+3. Send Claude the asset ID; it goes in `Config.Assets` in `src/shared/Config.luau`.
+
 ## Workspace is a scratch area
 When the game starts, everything left in **Workspace** is removed, so you can drop assets there to look at
 them or export them. To keep something in the game, put it in a Workspace folder named **Keep**.
