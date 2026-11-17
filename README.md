@@ -73,25 +73,15 @@ If the poured water looks inside out (you can see through its near side), set `F
 ## Imported 3D models
 Models made outside Roblox can't be synced by Rojo; they're imported once in Studio and the code finds them.
 
-### Dandelions (the flowers in the Blooming Line train)
-`assets/source/Dandelions.glb` is the Poly Haven "Dandelion 01" model (CC0), cut down for phones:
-three plants at their lighter detail level (about 1,600 triangles in total instead of 70,000) and textures
-shrunk from 4K to 1024 / 512. Each plant is split into `_Leaves` (still) and `_Stems` (sway).
+### Your 3D models (dandelions and the inventory orb)
+The game loads these straight from your Toolbox **My Models** by asset ID; nothing needs to be dragged into the place.
 
-To use it:
-1. In Studio: **Home → Import 3D**, pick `Dandelions.glb`, click **Import**.
-2. In the Explorer, drag the new **Dandelions** model into **ReplicatedStorage** (keep that name).
-3. Publish. If it's missing, the train falls back to simple ball flowers and Output shows a warning.
+1. In Studio: **Home → Import 3D**, pick the `.glb` (`assets/source/Dandelions.glb` and `assets/source/InventoryOrb.glb`), and upload it so it appears in **Toolbox → My Models**. (Or import it into the place, then **Edit → Save to Roblox** as a model.)
+2. Get each model's asset ID: on **create.roblox.com → Creations → Models**, open the model. The number in its address (`…/asset/123456789`) is the ID.
+3. Paste the numbers into `src/shared/Config.luau` under `Config.Assets` (`DandelionsId`, `InventoryOrbId`), commit, and push.
+4. Publish. The dandelion model is loaded when the world is built, and the orb arrives a few seconds after the game starts.
 
-### Inventory orb (the 3D orb inside the inventory)
-`assets/source/InventoryOrb.glb` is your orb model, slimmed for phones (about 10,000 triangles instead
-of 54,000), with a clownfish swimming in the middle in place of the ribbons and pearl. Each part's
-colour and see-through-ness is set in `src/client/InventoryOrb.luau` (`LOOKS`).
-
-To use it:
-1. In Studio: **Home → Import 3D**, pick `InventoryOrb.glb`, click **Import**.
-2. Drag the new **InventoryOrb** model into **ReplicatedStorage** (keep that name).
-3. Publish. Without it the inventory uses the flat glass orb, exactly as before.
+Without IDs, the game uses a copy of each model that's in the place (`ReplicatedStorage`, any folder). If neither is found, the train uses simple flowers and the inventory uses the flat orb, and the Output window says which.
 
 ## Workspace is a scratch area
 When the game starts, everything left in **Workspace** is removed, so you can drop assets there to look at

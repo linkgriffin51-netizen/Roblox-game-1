@@ -74,6 +74,14 @@ Config.Mobile = {
 	FogEnd = 0.8, -- how far you can see compared with computers (1 = same)
 }
 
+-- Your uploaded 3D models, loaded by ID from Toolbox > My Models. Paste the
+-- number from each model's page in place of nil. Leave nil to use a copy that's
+-- in the place instead (see the README).
+Config.Assets = {
+	DandelionsId = nil, -- e.g. 123456789
+	InventoryOrbId = nil,
+}
+
 -- Water bending: an item every player starts with in their inventory.
 -- Hold it and tap (or click) to throw a ball of water.
 Config.WaterBending = {

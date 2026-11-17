@@ -53,15 +53,8 @@ local LOOKS = {
 -- Puts a copy of the 3D orb in a ViewportFrame that exactly fills the orb's
 -- circle. Returns the frame and a function that turns the model, or nil if the
 -- model hasn't been imported (then the flat glass orb is used instead).
-local function make3DOrb(parent: Instance, zIndex: number): (ViewportFrame?, ((CFrame) -> ())?)
-	if not game:IsLoaded() then
-		game.Loaded:Wait() -- make sure everything in ReplicatedStorage has arrived
-	end
-	local template, seen = Kit_findImported({ ReplicatedStorage }, MODEL_NAME)
-	if not template then
-		warn("[InventoryOrb] Orb model not found (wanted '" .. MODEL_NAME .. "' in ReplicatedStorage). Items seen: " .. table.concat(seen, ", "))
-		return nil, nil
-	end
+-- Builds the 3D orb from `template` (the model), filling a ViewportFrame.
+local function build3DOrb(template: Instance, parent: Instance, zIndex: number): (ViewportFrame?, ((CFrame) -> ())?)
 	local model = Instance.new("Model")
 	model.Name = "Orb"
 	local low, high = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
@@ -212,12 +205,35 @@ function Orb.new(parent: Instance, slotCount: number, radius: number)
 	-- The sphere: pale at the top, aero blue at the bottom, with a glowing rim.
 	-- The real 3D orb, if it's been imported. It sits underneath the flat glass
 	-- layers (rim, underglow, shine) and the slots, which all stay as they were.
-	local orb3D, turnOrb = make3DOrb(holder, 2)
+	local orb3D, turnOrb
+	local template = Kit_findImported({ ReplicatedStorage }, MODEL_NAME)
+	if template then
+		orb3D, turnOrb = build3DOrb(template, holder, 2)
+	end
 	self.turnOrb = turnOrb
 
 	local body = circle(holder, "Sphere", if orb3D then 3 else 2)
 	body.BackgroundColor3 = WHITE
 	body.BackgroundTransparency = if orb3D then 1 else 0.42 -- the 3D orb replaces the flat fill
+	if not orb3D then
+		-- The server loads the model in the background (see AssetLoader), so it
+		-- may arrive a few seconds after the game starts. Until then the flat orb
+		-- shows; once the model arrives it takes over.
+		task.spawn(function()
+			local late = ReplicatedStorage:WaitForChild(MODEL_NAME, 30)
+			if not late then
+				warn("[InventoryOrb] Orb model didn't arrive, so the flat orb is used. Check Config.Assets.InventoryOrbId.")
+				return
+			end
+			if holder.Parent then
+				local viewport, turn = build3DOrb(late, holder, 2)
+				if viewport then
+					self.turnOrb = turn
+					body.BackgroundTransparency = 1
+				end
+			end
+		end)
+	end
 	gradient(body, 90, ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(240, 250, 255)),
 		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(150, 214, 252)),

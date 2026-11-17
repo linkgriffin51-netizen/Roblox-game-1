@@ -6,16 +6,19 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Worlds = require(ReplicatedStorage.Shared.Worlds)
 local Kit = require(script.Parent.worlds.Kit)
+local AssetLoader = require(script.Parent.AssetLoader)
 local TravelEvent = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Travel")
 
 -- The imported dandelion model. It belongs in ReplicatedStorage, but if it was
 -- left in Workspace after importing, rescue it before Workspace is cleared.
 local ServerStorage = game:GetService("ServerStorage")
-local dandelionModel = Kit.findImported({ ReplicatedStorage, ServerStorage, workspace }, "dandelion")
+-- Your uploaded model first (by ID); otherwise a copy that's in the place.
+local dandelionModel = AssetLoader.dandelions() or Kit.findImported({ ReplicatedStorage, ServerStorage, workspace }, "dandelion")
 if dandelionModel and dandelionModel.Parent == workspace then
 	dandelionModel.Parent = ServerStorage
 end
 -- Same for the 3D inventory orb (players' devices need it, so it goes to ReplicatedStorage).
+AssetLoader.startOrb()
 local orbModel = Kit.findImported({ workspace }, "inventoryorb")
 if orbModel and orbModel.Parent == workspace then
 	orbModel.Parent = ReplicatedStorage
