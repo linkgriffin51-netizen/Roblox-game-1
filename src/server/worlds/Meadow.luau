@@ -1,6 +1,6 @@
 -- The Meadow: a grassy plain that never ends, with doors standing in the
--- grass, a row of street lamps, pale trees, a staircase to nowhere, a fountain
--- and a pond you can swim in.
+-- grass, a row of street lamps, pale trees, a staircase to nowhere and a pond
+-- you can swim in.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Water = require(ReplicatedStorage.Shared.Water)
 
@@ -100,61 +100,7 @@ return function(Kit, Worlds, parent: Instance, terrain: Terrain?)
 		sphere.CastShadow = false
 	end
 
-	-- A white fountain: a jet shooting up from the middle, four little spouts
-	-- arcing into the basin. The water moves on each player's own device.
-	local fountain = O + Vector3.new(24, 0, 6)
-	Kit.pillar(folder, "FountainFloor", 0.6, 15.4, fountain, WHITE)
-	local segments = 22
-	for i = 1, segments do
-		local angle = i / segments * math.pi * 2
-		local position = fountain + Vector3.new(math.cos(angle) * 7.25, 1, math.sin(angle) * 7.25)
-		Kit.part(folder, "FountainRim", Vector3.new(2.3, 2, 0.9), CFrame.lookAt(position, Vector3.new(fountain.X, position.Y, fountain.Z)), WHITE)
-	end
-	Kit.pillar(folder, "FountainColumn", 3.6, 1.4, fountain + Vector3.new(0, 0.6, 0), WHITE)
-	Kit.pillar(folder, "FountainBowl", 0.4, 4.6, fountain + Vector3.new(0, 4.2, 0), WHITE)
-	Kit.ball(folder, "FountainSpout", 0.9, fountain + Vector3.new(0, 4.8, 0), WHITE)
-	Water.createSurface({
-		parent = folder,
-		name = "FountainWater",
-		top = CFrame.new(fountain + Vector3.new(0, 1.6, 0)),
-		size = Vector3.new(13.6, 1, 13.6),
-		shape = "Circle",
-		waveHeight = 0.05,
-		waveLength = 4,
-		shallowColor = Color3.fromRGB(160, 222, 230),
-		deepColor = Color3.fromRGB(70, 150, 182),
-		shoreFade = true,
-	})
-	local jet = fountain + Vector3.new(0, 5.2, 0)
-	Water.createEmitter({
-		parent = folder,
-		name = "FountainJet",
-		center = fountain + Vector3.new(0, 5, 0),
-		size = Vector3.new(17, 12, 17),
-		nozzles = { CFrame.new(jet) * CFrame.Angles(math.pi / 2, 0, 0) }, -- pointing straight up
-		rate = 40,
-		speed = 17,
-		spread = 3,
-	})
-	local spouts = {}
-	for i = 0, 3 do
-		local angle = i / 4 * math.pi * 2 + math.pi / 4
-		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
-		local position = fountain + Vector3.new(0, 4.55, 0) + out * 2.2
-		table.insert(spouts, CFrame.lookAt(position, position + out + Vector3.new(0, 0.35, 0)))
-	end
-	Water.createEmitter({
-		parent = folder,
-		name = "FountainSpouts",
-		center = fountain + Vector3.new(0, 4, 0),
-		size = Vector3.new(16, 10, 16),
-		nozzles = spouts,
-		rate = 14,
-		speed = 6,
-		spread = 4,
-	})
-
-	-- A round pond you can wade and swim in, with a spout pouring into it.
+	-- A round pond you can wade and swim in.
 	local pond = O + Vector3.new(-34, 0, -30)
 	local pondLevel = -0.8
 	local pondWater = Water.createSurface({
@@ -174,21 +120,6 @@ return function(Kit, Worlds, parent: Instance, terrain: Terrain?)
 		terrain:FillCylinder(CFrame.new(pond + Vector3.new(0, 0.25, 0)), 2.5, 13, Enum.Material.Air)
 		Water.makeSwimmable(pondWater, terrain)
 	end
-	local spoutBase = pond + Vector3.new(13.4, 0, 0)
-	Kit.pillar(folder, "PondSpoutColumn", 4.8, 1.8, spoutBase, WHITE)
-	Kit.part(folder, "PondSpoutPipe", Vector3.new(1.6, 0.6, 0.6), CFrame.new(spoutBase + Vector3.new(-1.3, 4.1, 0)), WHITE)
-	local mouth = spoutBase + Vector3.new(-2.15, 4.1, 0)
-	Water.createEmitter({
-		parent = folder,
-		name = "PondSpout",
-		center = pond + Vector3.new(10, 2, 0),
-		size = Vector3.new(12, 12, 8),
-		nozzles = { CFrame.lookAt(mouth, mouth + Vector3.new(-1, -0.1, 0)) },
-		rate = 35,
-		speed = 5,
-		spread = 2,
-	})
-
 	return {
 		arrival = CFrame.lookAt(arrival + Vector3.new(0, 3, 0), arrival + Vector3.new(0, 3, 10)),
 		wrap = 500, -- walk this far from the middle and you quietly loop back round
