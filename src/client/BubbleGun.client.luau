@@ -28,6 +28,7 @@ type Bubble = {
 	size: number,
 	phase: number,
 	sway: number,
+	dir: Vector3, -- this bubble's own way of spreading out in the cloud
 	popAt: number?,
 }
 local bubbles: { Bubble } = {}
@@ -63,6 +64,7 @@ local function spawn(origin: Vector3, velocity: Vector3)
 		size = size,
 		phase = rng:NextNumber(0, math.pi * 2),
 		sway = rng:NextNumber(0.4, 0.9),
+		dir = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)).Unit,
 		popAt = nil,
 	})
 end
@@ -92,9 +94,11 @@ local function update(dt: number)
 			b.part.Transparency = 0.45 + 0.55 * t
 		else
 			b.age += dt
-			-- Shot out, then slowing down, and floating up and sideways on a gentle sway.
-			local drift = Vector3.new(math.sin(b.age * b.sway + b.phase), 0, math.cos(b.age * b.sway * 0.8 + b.phase)) * 1.2
-			local target = Vector3.new(0, cfg.Rise, 0) + drift
+			-- Shot out, slowing down, then rising in a cloud: each bubble drifts a little
+			-- further out from the cloud's middle the longer it floats, and sways.
+			local sway = Vector3.new(math.sin(b.age * b.sway + b.phase), 0, math.cos(b.age * b.sway * 0.8 + b.phase)) * 0.9
+			local spreadOut = b.dir * (cfg.Billow * b.age)
+			local target = Vector3.new(0, cfg.Rise, 0) + sway + spreadOut
 			b.vel = b.vel:Lerp(target, 1 - math.exp(-cfg.Drag * dt))
 			local nextPos = b.pos + b.vel * dt
 			local hit = workspace:Raycast(b.pos, nextPos - b.pos, params)
@@ -127,7 +131,9 @@ local function blow()
 	local look = camera.CFrame.LookVector
 	local jitter = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1, 1)) * cfg.Spread
 	local direction = (look + jitter).Unit
-	local origin = handle.Position + look * 2.2
+	-- Out of the tip of the gun: the ring at the front of the model, if it's there.
+	local tip = tool:FindFirstChild("WandRing", true)
+	local origin = if tip and tip:IsA("BasePart") then tip.Position else handle.Position + look * 2.2
 	local velocity = direction * cfg.Speed
 	spawn(origin, velocity)
 	ShotEvent:FireServer(origin, velocity)

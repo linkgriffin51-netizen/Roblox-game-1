@@ -87,13 +87,14 @@ Config.Assets = {
 Config.BubbleGun = {
 	ToolName = "Bubble Gun",
 	FireRate = 0.22, -- seconds between bubbles while holding
-	Speed = 24, -- studs per second as a bubble leaves the gun
-	Spread = 0.08, -- how far off-aim each bubble may go (0 = exactly where you look)
-	Rise = 1.6, -- how fast bubbles drift upward once they've slowed
-	Drag = 1.8, -- how quickly they slow down after leaving the gun
+	Speed = 13, -- studs per second as a bubble leaves the tip (kept gentle so they form a cloud)
+	Spread = 0.3, -- how far off-aim each bubble may go (0 = exactly where you look)
+	Rise = 1.5, -- how fast the cloud drifts upward once the bubbles have slowed
+	Drag = 2.2, -- how quickly they slow down after leaving the gun
+	Billow = 0.35, -- how fast the cloud spreads out sideways while it rises (studs per second)
 	SizeMin = 0.6, -- bubble diameter, studs
 	SizeMax = 1.5,
-	Life = 4.2, -- seconds before a bubble floats away and pops on its own
+	Life = 5.5, -- seconds before a bubble floats away and pops on its own
 	MaxBubbles = 90, -- most bubbles on screen at once (per player's device)
 }
 
