@@ -41,6 +41,28 @@ local function toolFromModel(model: Instance): Tool
 		return nil :: any
 	end
 	handle.Name = "Handle"
+
+	-- Turn the whole gun so its barrel (the wand ring is at the tip) points along the
+	-- handle's forward direction (-Z). That way it's held pointing away from the player.
+	local ring = nil
+	for _, part in parts do
+		if part.Name == "WandRing" then
+			ring = part
+		end
+	end
+	if ring then
+		local hcf = handle.CFrame
+		local barrel = hcf:VectorToObjectSpace(ring.Position - hcf.Position)
+		if barrel.Magnitude > 0.01 then
+			local turn = CFrame.lookAt(Vector3.zero, barrel.Unit).Rotation:Inverse()
+			for _, part in parts do
+				part.CFrame = hcf * (turn * hcf:ToObjectSpace(part.CFrame))
+			end
+		end
+	else
+		warn("[BubbleGun] No part named WandRing in the model, so the gun is held as it was imported.")
+	end
+
 	for _, part in parts do
 		if part ~= handle then
 			local weld = Instance.new("WeldConstraint")
