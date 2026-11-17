@@ -15,6 +15,11 @@ local dandelionModel = ReplicatedStorage:FindFirstChild("Dandelions") or workspa
 if dandelionModel and dandelionModel.Parent == workspace then
 	dandelionModel.Parent = ServerStorage
 end
+-- Same for the 3D inventory orb (players' devices need it, so it goes to ReplicatedStorage).
+local orbModel = workspace:FindFirstChild("InventoryOrb")
+if orbModel and not ReplicatedStorage:FindFirstChild("InventoryOrb") then
+	orbModel.Parent = ReplicatedStorage
+end
 
 -- Workspace is treated as a place to look at assets while editing.
 -- Nothing left there makes it into the running game, except the "Keep" folder.

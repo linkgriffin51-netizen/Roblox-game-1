@@ -83,6 +83,15 @@ To use it:
 2. In the Explorer, drag the new **Dandelions** model into **ReplicatedStorage** (keep that name).
 3. Publish. If it's missing, the train falls back to simple ball flowers and Output shows a warning.
 
+### Inventory orb (the 3D orb inside the inventory)
+`assets/source/InventoryOrb.glb` is your orb model, slimmed for phones (about 10,800 triangles instead
+of 54,000). Each part's colour and see-through-ness is set in `src/client/InventoryOrb.luau` (`LOOKS`).
+
+To use it:
+1. In Studio: **Home → Import 3D**, pick `InventoryOrb.glb`, click **Import**.
+2. Drag the new **InventoryOrb** model into **ReplicatedStorage** (keep that name).
+3. Publish. Without it the inventory uses the flat glass orb, exactly as before.
+
 ## Workspace is a scratch area
 When the game starts, everything left in **Workspace** is removed, so you can drop assets there to look at
 them or export them. To keep something in the game, put it in a Workspace folder named **Keep**.

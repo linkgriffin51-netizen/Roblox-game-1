@@ -12,6 +12,96 @@ local OrbMath = require(ReplicatedStorage.Shared.OrbMath)
 local Orb = {}
 Orb.__index = Orb
 
+-- The 3D orb model (imported in Studio as "InventoryOrb" into ReplicatedStorage;
+-- see the README). Each part's colour and see-through-ness is set here by name,
+-- so the shell and core let you see the ribbons, bubbles and pearl inside.
+local MODEL_NAME = "InventoryOrb"
+local LOOKS = {
+	{ prefix = "Pearlescent_Liquid_Glass", color = Color3.fromRGB(176, 222, 255), transparency = 0.62 },
+	{ prefix = "Translucent_Aqua_Core", color = Color3.fromRGB(58, 150, 240), transparency = 0.74 },
+	{ prefix = "Flowing_Liquid_Ribbon_1", color = Color3.fromRGB(46, 145, 235), transparency = 0.2 },
+	{ prefix = "Flowing_Liquid_Ribbon_2", color = Color3.fromRGB(96, 168, 240), transparency = 0.25 },
+	{ prefix = "Flowing_Liquid_Ribbon_3", color = Color3.fromRGB(24, 124, 230), transparency = 0.2 },
+	{ prefix = "Bubble_Glass", color = Color3.fromRGB(205, 238, 255), transparency = 0.4 },
+	{ prefix = "Opalescent_Center_Pearl", color = Color3.fromRGB(236, 246, 255), transparency = 0 },
+}
+
+-- Puts a copy of the 3D orb in a ViewportFrame that exactly fills the orb's
+-- circle. Returns the frame and a function that turns the model, or nil if the
+-- model hasn't been imported (then the flat glass orb is used instead).
+local function make3DOrb(parent: Instance, zIndex: number): (ViewportFrame?, ((CFrame) -> ())?)
+	if not game:IsLoaded() then
+		game.Loaded:Wait() -- make sure everything in ReplicatedStorage has arrived
+	end
+	local template = ReplicatedStorage:FindFirstChild(MODEL_NAME)
+	if not template then
+		return nil, nil
+	end
+	local model = Instance.new("Model")
+	model.Name = "Orb"
+	local low, high = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
+	for _, original in template:GetDescendants() do
+		if original:IsA("BasePart") then
+			local part = original:Clone()
+			for _, child in part:GetChildren() do
+				if child:IsA("JointInstance") or child:IsA("WeldConstraint") or child:IsA("BaseScript") then
+					child:Destroy()
+				end
+			end
+			part.Anchored = true
+			part.CastShadow = false
+			part.Material = Enum.Material.SmoothPlastic
+			part.Reflectance = 0
+			for _, look in LOOKS do
+				if string.sub(part.Name, 1, #look.prefix) == look.prefix then
+					part.Color = look.color
+					part.Transparency = look.transparency
+					break
+				end
+			end
+			part.Parent = model
+			local half = part.Size / 2
+			low = low:Min(part.Position - half)
+			high = high:Max(part.Position + half)
+		end
+	end
+	if #model:GetChildren() == 0 then
+		return nil, nil
+	end
+	local center = (low + high) / 2
+	local radius = math.max(high.X - low.X, high.Y - low.Y, high.Z - low.Z) / 2
+	model.WorldPivot = CFrame.new(center)
+	local start = model:GetPivot()
+
+	local viewport = Instance.new("ViewportFrame")
+	viewport.Name = "Orb3D"
+	viewport.BackgroundTransparency = 1
+	viewport.AnchorPoint = Vector2.new(0.5, 0.5)
+	viewport.Position = UDim2.fromScale(0.5, 0.5)
+	viewport.Size = UDim2.fromScale(1, 1)
+	viewport.ZIndex = zIndex
+	viewport.Ambient = Color3.fromRGB(176, 198, 222)
+	viewport.LightColor = Color3.new(1, 1, 1)
+	viewport.LightDirection = Vector3.new(-0.5, -1, -0.6)
+	model.Parent = viewport
+
+	-- Narrow lens, placed so the sphere's edge touches the frame's edge exactly:
+	-- the 3D orb is the same size on screen as the flat one was.
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 20
+	local distance = radius / math.sin(math.rad(10))
+	camera.CFrame = CFrame.lookAt(center + Vector3.new(0, 0, distance), center)
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
+	viewport.Parent = parent
+
+	-- Turned exactly like the slots (OrbMath uses +Z toward you, like this camera).
+	local function turn(rotation: CFrame)
+		model:PivotTo(start * rotation)
+	end
+	return viewport, turn
+end
+
 local WHITE = Color3.new(1, 1, 1)
 
 local function circle(parent: Instance, name: string, zIndex: number): Frame
@@ -95,9 +185,14 @@ function Orb.new(parent: Instance, slotCount: number, radius: number)
 	floorShadow.Position = UDim2.fromScale(0.5, 1.07)
 
 	-- The sphere: pale at the top, aero blue at the bottom, with a glowing rim.
-	local body = circle(holder, "Sphere", 2)
+	-- The real 3D orb, if it's been imported. It sits underneath the flat glass
+	-- layers (rim, underglow, shine) and the slots, which all stay as they were.
+	local orb3D, turnOrb = make3DOrb(holder, 2)
+	self.turnOrb = turnOrb
+
+	local body = circle(holder, "Sphere", if orb3D then 3 else 2)
 	body.BackgroundColor3 = WHITE
-	body.BackgroundTransparency = 0.42
+	body.BackgroundTransparency = if orb3D then 1 else 0.42 -- the 3D orb replaces the flat fill
 	gradient(body, 90, ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(240, 250, 255)),
 		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(150, 214, 252)),
@@ -325,6 +420,9 @@ function Orb.update(self, dt: number)
 	local idle = if self.idleFor > 2 then 0.18 else 0
 	self.rotation = CFrame.Angles(self.spinX * dt, 0, 0) * CFrame.Angles(0, (self.spinY + idle) * dt, 0) * self.rotation
 
+	if self.turnOrb then
+		self.turnOrb(self.rotation)
+	end
 	self.layout = OrbMath.layout(self.rotation, self.points, self.radius)
 	local size = self.slotSize
 	for index, slot in self.layout do
