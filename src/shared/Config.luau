@@ -78,8 +78,8 @@ Config.Mobile = {
 -- number from each model's page in place of nil. Leave nil to use a copy that's
 -- in the place instead (see the README).
 Config.Assets = {
-	DandelionsId = nil, -- e.g. 123456789
-	InventoryOrbId = nil,
+	DandelionsId = 109627743586179,
+	InventoryOrbId = 136586208372378,
 }
 
 -- Water bending: an item every player starts with in their inventory.
