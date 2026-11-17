@@ -8,12 +8,16 @@ return function(Kit, Worlds, parent: Instance, terrain: Terrain?)
 	local world = Worlds.get("Meadow")
 	local O = world.Origin
 	local folder = Kit.folder(parent, "Meadow")
+	-- Half the width of the flat hub area, in studs.
+	local HUB = 130
 	local rng = Kit.random(11)
 	local WHITE = Color3.fromRGB(248, 248, 250)
 
 	-- Real grass (Roblox terrain). The top of the ground is at height 0.
 	if terrain then
 		terrain:FillBlock(CFrame.new(O + Vector3.new(0, -10, 0)), Vector3.new(1300, 20, 1300), Enum.Material.Grass)
+		-- The hub (the area around the spawn and doors) gets a flat green floor instead of grass.
+		terrain:FillBlock(CFrame.new(O + Vector3.new(0, -10, 0)), Vector3.new(HUB * 2, 20, HUB * 2), Enum.Material.Air)
 		-- A ring of low hills around the middle.
 		for i = 1, 10 do
 			local angle = i / 10 * math.pi * 2
@@ -21,6 +25,9 @@ return function(Kit, Worlds, parent: Instance, terrain: Terrain?)
 			terrain:FillBall(O + Vector3.new(math.cos(angle) * distance, -75, math.sin(angle) * distance), 90, Enum.Material.Grass)
 		end
 	end
+
+	-- A flat green floor for the hub, sitting exactly on the old grass height.
+	Kit.part(folder, "HubFloor", Vector3.new(HUB * 2, 2, HUB * 2), CFrame.new(O + Vector3.new(0, -1, 0)), Color3.fromRGB(104, 178, 74), Enum.Material.SmoothPlastic)
 
 	-- Doors to the other worlds, in an arc facing where you arrive.
 	local arrival = O + Vector3.new(0, 0, 0)
