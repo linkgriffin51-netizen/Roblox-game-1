@@ -67,7 +67,7 @@ Config.Mobile = {
 -- > Creations > Audio, then paste the number). nil = that sound stays silent.
 Config.Sounds = {
 	GlassTinkId = nil, -- the soft glass tink when an inventory slot settles back onto the orb
-	GlassTinkVolume = 0.25, -- keep it gentle
+	GlassTinkVolume = 0.15, -- keep it gentle
 }
 
 -- Your uploaded 3D models, loaded by ID from Toolbox > My Models. Paste the
