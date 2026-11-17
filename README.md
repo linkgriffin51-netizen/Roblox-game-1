@@ -1,7 +1,6 @@
 # roblox-game-1
 
-A first-person dreamcore exploration game: a handful of quiet, liminal worlds joined by glowing
-doorways. Synced into Roblox Studio with [Rojo](https://rojo.space).
+A first-person game set on a small gray platform in the sky. Synced into Roblox Studio with [Rojo](https://rojo.space).
 
 ## Sync into Studio
 1. In Terminal, in this folder, run: `rojo serve`
@@ -23,19 +22,16 @@ Built for phones first; keyboard and mouse also work.
 | Inventory | Glass button, top right | Tab or B |
 | Move items | With the inventory open, drag to spin the orb; tap an item to send it to the hotbar, or a hotbar item to put it away | Same, with the mouse |
 
-Walk into a glowing doorway to travel to another world.
+Fall off the platform and you wake up back on it.
 
-## The worlds
-- **The Meadow** (start): an endless grassy plain with doors standing in the grass, a fountain, and a pond you can swim in. It loops, so you can never reach the edge.
-- **The Playrooms**: an empty indoor play space with slides, a ball pit and a long corridor of arches.
-- **The Skyway**: a swerving glass tunnel through the clouds, with grass underfoot and bubbles in the air.
-- **The Blooming Line**: a station at golden hour, and a train with a meadow growing inside it.
+## The setting
+One gray platform, 30 studs long and wide, floating in the sky. Everything else (items, inventory, abilities, menu) is described below.
 
 ## What's in it
-- `src/shared/Worlds.luau`: the list of worlds, with each one's name, position, and light / fog / colour settings.
+- `src/shared/Worlds.luau`: the list of places (just the platform) with its sky, light and fog settings.
 - `src/shared/Config.luau`: movement and camera numbers.
-- `src/server/worlds/`: one file per world that builds it out of parts, plus `Kit.luau` (shared building blocks).
-- `src/server/Map.server.luau`: clears Workspace, builds the worlds, and runs the doorways.
+- `src/server/worlds/`: builds the setting (`Platform.luau`), plus `Kit.luau` (shared building helpers).
+- `src/server/Map.server.luau`: clears Workspace, builds the platform, and brings players back if they fall off.
 - `src/server/Characters.server.luau`: spawns players as classic (R6) avatars.
 - `src/server/Coffee.server.luau` + `src/shared/CoffeeCup.luau`: the iced coffee item, sips, throwing, the lid popping and pouring.
 - `src/client/Coffee.client.luau`: tap / hold controls, the cup in front of the camera, the aiming arc, and spilled-coffee drops and puddles.
@@ -45,12 +41,11 @@ Walk into a glowing doorway to travel to another world.
 - `src/first/Glass.luau`: the liquid-glass look shared by every button and panel.
 - `src/client/Bokeh.luau`: while the inventory is open, the world goes out of focus and its lights become soft bokeh discs.
 - `src/server/WaterBending.server.luau` + `src/client/WaterBending.client.luau`: the Water Bending item (starts in your inventory). Hold it and tap to throw a ball of water, simulated by the water engine.
-- `src/client/Flowers.client.luau`: makes the dandelion stems sway and bend when you walk through them.
 - `src/client/Atmosphere.client.luau`: per-world lighting, the world title, and the white fade between worlds.
 - `src/client/`: also first-person camera bob, sprint / crouch, and the walk animation player.
 
 ## Water engine
-`src/shared/Water/` is a self-contained water engine. It's used for the Meadow's fountain and swimmable pond, and it can be copied into any other Roblox game.
+`src/shared/Water/` is a self-contained water engine. It powers the Water Bending ability, and it can be copied into any other Roblox game.
 
 - **Surfaces** (`Surface.luau`): lakes, ponds and pools with rolling waves, ripples that spread and bounce off the shore (people wading make them too), shallow-to-deep colour, foam, and reflections.
 - **Liquid** (`Liquid.luau`): water that pours, sprays and splashes. Hundreds of drops flow together like real liquid and are drawn as one smooth surface, not balls. Drops that fall into a lake disappear into it with a ripple.
@@ -59,7 +54,7 @@ Walk into a glowing doorway to travel to another world.
 **Before publishing:** Creator Dashboard → your experience → turn on **Enable Mesh / Image APIs**. Without it the water is invisible in the live game (Studio works either way).
 
 Using it in code:
-- Server: `Water.createSurface{...}`, `Water.createEmitter{...}`, `Water.makeSwimmable(surface, terrain)`. See `Meadow.luau` for examples.
+- Server: `Water.createSurface{...}`, `Water.createEmitter{...}`, `Water.makeSwimmable(surface, terrain)`. 
 - Client (after `Water.start()`): `Water.splash(position, velocity, amount)`, `Water.ripple(position, strength)`, `Water.levelAt(position)`.
 - No code: tag a part `WaterSurface` or `WaterEmitter`. The attributes are listed at the top of `src/shared/Water/init.luau`.
 
@@ -73,15 +68,15 @@ If the poured water looks inside out (you can see through its near side), set `F
 ## Imported 3D models
 Models made outside Roblox can't be synced by Rojo; they're imported once in Studio and the code finds them.
 
-### Your 3D models (dandelions and the inventory orb)
+### Your 3D models (the inventory orb and the bubble gun)
 The game loads these straight from your Toolbox **My Models** by asset ID; nothing needs to be dragged into the place.
 
-1. In Studio: **Home → Import 3D**, pick the `.glb` (`assets/source/Dandelions.glb` and `assets/source/InventoryOrb.glb`), and upload it so it appears in **Toolbox → My Models**. (Or import it into the place, then **Edit → Save to Roblox** as a model.)
+1. In Studio: **Home → Import 3D**, pick the `.glb` (`assets/source/InventoryOrb.glb` or `assets/source/BubbleGun.glb`), and upload it so it appears in **Toolbox → My Models**. (Or import it into the place, then **Edit → Save to Roblox** as a model.)
 2. Get each model's asset ID: on **create.roblox.com → Creations → Models**, open the model. The number in its address (`…/asset/123456789`) is the ID.
-3. Paste the numbers into `src/shared/Config.luau` under `Config.Assets` (`DandelionsId`, `InventoryOrbId`), commit, and push.
-4. Publish. The dandelion model is loaded when the world is built, and the orb arrives a few seconds after the game starts.
+3. Paste the numbers into `src/shared/Config.luau` under `Config.Assets` (`InventoryOrbId`), commit, and push.
+4. Publish. The orb arrives a few seconds after the game starts.
 
-Without IDs, the game uses a copy of each model that's in the place (`ReplicatedStorage`, any folder). If neither is found, the train uses simple flowers and the inventory uses the flat orb, and the Output window says which.
+Without IDs, the game uses a copy of each model that's in the place (`ReplicatedStorage`, any folder). If neither is found, the inventory uses the flat orb and the bubble gun is a plain placeholder, and the Output window says which.
 
 ## Adding a 3D model (the workflow)
 1. Claude makes the model file and puts it in `assets/source/`.
@@ -98,7 +93,6 @@ When the game starts, everything left in **Workspace** is removed, so you can dr
 them or export them. To keep something in the game, put it in a Workspace folder named **Keep**.
 
 ## Credits
-Dandelion model: [Poly Haven](https://polyhaven.com), CC0.
 Walk cycles from a Creator Store pack compiled by wifonn: Walk1 by haynob, Walk2 by emm1gar,
 Walk3 by Gusthavuo777, Walk4 by roblox_boi8913.
 

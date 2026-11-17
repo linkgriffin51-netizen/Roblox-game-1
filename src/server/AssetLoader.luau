@@ -28,21 +28,6 @@ local function load(id: number, label: string): Instance?
 	return model
 end
 
-local dandelions: Instance? = nil
-local dandelionsLoaded = false
-
--- The dandelion model, loaded once (yields while it loads). nil if no ID is set.
-function AssetLoader.dandelions(): Instance?
-	if not dandelionsLoaded then
-		dandelionsLoaded = true
-		local id = Config.Assets.DandelionsId
-		if id then
-			dandelions = load(id, "Dandelions")
-		end
-	end
-	return dandelions
-end
-
 local bubbleGun: Instance? = nil
 local bubbleGunLoaded = false
 
