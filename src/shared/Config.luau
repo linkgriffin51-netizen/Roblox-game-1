@@ -80,7 +80,7 @@ Config.Mobile = {
 Config.Assets = {
 	DandelionsId = 109627743586179,
 	InventoryOrbId = 136586208372378,
-	BubbleGunId = nil, -- paste the Toolbox asset ID of BubbleGun.glb here
+	BubbleGunId = 96956888808298,
 }
 
 -- Bubble blowing gun: starts in your inventory. Hold to keep blowing bubbles.
