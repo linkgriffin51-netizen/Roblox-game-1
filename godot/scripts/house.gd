@@ -7,6 +7,9 @@ extends Node3D
 
 const MODEL_PATH := "res://assets/House.glb"
 const GLASS_SHADER := preload("res://shaders/house_glass.gdshader")
+const SCREEN_SHADER := preload("res://shaders/aero_screen.gdshader")
+const FURNITURE_PATH := "res://assets/Furniture.glb"
+const LAMP_LIGHT_AT := Vector3(0, 13.9, 0)  # the hanging lamp's globe (build_furniture.py)
 
 # Must match build_house.py.
 const WALL := 18.6        # wall centre line, half-size
@@ -19,6 +22,7 @@ const WALL_THICKNESS := 2.0
 func _ready() -> void:
 	_build_model()
 	_build_collision()
+	_build_furniture()
 
 
 static func squircle(a: float, n: float, t: float) -> Vector2:
@@ -63,6 +67,21 @@ static func style(root: Node) -> void:
 	floor_material.metallic_specular = 0.6
 	var glass := ShaderMaterial.new()
 	glass.shader = GLASS_SHADER
+	# See-through coloured plastic, like the old translucent computers.
+	var bondi := StandardMaterial3D.new()
+	bondi.albedo_color = Color(0.0, 0.62, 0.74, 0.55)
+	bondi.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bondi.roughness = 0.08
+	bondi.metallic_specular = 0.9
+	bondi.emission_enabled = true
+	bondi.emission = Color(0.0, 0.45, 0.55)
+	bondi.emission_energy_multiplier = 0.25
+	var chrome := StandardMaterial3D.new()
+	chrome.albedo_color = Color(0.86, 0.89, 0.93)
+	chrome.metallic = 1.0
+	chrome.roughness = 0.12
+	var screen := ShaderMaterial.new()
+	screen.shader = SCREEN_SHADER
 
 	var meshes: Array[MeshInstance3D] = []
 	_collect_meshes(root, meshes)
@@ -78,6 +97,14 @@ static func style(root: Node) -> void:
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif label.begins_with("Floor"):
 			mesh.material_override = floor_material
+		elif label.begins_with("Bondi"):
+			mesh.material_override = bondi
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif label.begins_with("Chrome"):
+			mesh.material_override = chrome
+		elif label.begins_with("Screen"):
+			mesh.material_override = screen
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		else:
 			mesh.material_override = white
 
@@ -144,3 +171,40 @@ func _add_box(body: Node, size: Vector3, at: Vector3) -> void:
 	shape.shape = box
 	shape.position = at
 	body.add_child(shape)
+
+
+# Furniture (assets/Furniture.glb, built by assets/source/build_furniture.py): a desk with a
+# computer, a dinner table with chairs, a hanging lamp and a side table with a CD player.
+func _build_furniture() -> void:
+	if not ResourceLoader.exists(FURNITURE_PATH):
+		push_warning("Furniture model not imported yet (%s)." % FURNITURE_PATH)
+		return
+	var furniture := (load(FURNITURE_PATH) as PackedScene).instantiate() as Node3D
+	furniture.name = "Furniture"
+	add_child(furniture)
+	style(furniture)
+
+	# The hanging lamp really gives off light.
+	var light := OmniLight3D.new()
+	light.position = LAMP_LIGHT_AT
+	light.light_color = Color(0.85, 0.95, 1.0)
+	light.light_energy = 1.4
+	light.omni_range = 30.0
+	light.omni_attenuation = 1.2
+	add_child(light)
+
+	# Solid furniture: a box round each bigger piece near the floor (small things on top
+	# of the desk and table, and the lamp overhead, are left out).
+	var body := StaticBody3D.new()
+	body.name = "FurnitureCollision"
+	add_child(body)
+	var meshes: Array[MeshInstance3D] = []
+	_collect_meshes(furniture, meshes)
+	for mesh in meshes:
+		var box := mesh.global_transform * mesh.get_aabb()
+		if box.position.y > 3.0 or box.size.length() < 1.2:
+			continue
+		var label := String(mesh.name)
+		if label.contains("Keys") or label.contains("Mouse") or label.contains("Orb") or label.contains("Speaker"):
+			continue
+		_add_box(body, box.size, box.get_center())

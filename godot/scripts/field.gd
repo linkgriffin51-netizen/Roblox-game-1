@@ -200,4 +200,8 @@ func _build_inner(body: StaticBody3D) -> void:
 
 
 func _inner_height(x: float, z: float) -> float:
+	# Under the house the ground drops away out of sight (the house has its own floor, and
+	# the platform's carved channels must not show grass through them).
+	if pow(pow(absf(x), 6.0) + pow(absf(z), 6.0), 1.0 / 6.0) < 18.3:
+		return -3.0
 	return minf(height_at(x, z), MoatShape.ground_at(x, z))

@@ -282,15 +282,25 @@ pillow("Aqua_CrownGem", (2.2, 2.2, 1.4), (0, 0, BASE_H + RISE + 0.4), AQUA, expo
 
 # --- floor inside, porch and lamps outside ---
 bm = bmesh.new()
-fl, _ = resample_loop(WALL - 0.3, N_EXP, 160)
-top = [bm.verts.new((x, y, -0.02)) for x, y in fl]
-bot = [bm.verts.new((x, y, -0.35)) for x, y in fl]
-bm.faces.new(top)
-bm.faces.new(list(reversed(bot)))
-for i in range(len(fl)):
-    j = (i + 1) % len(fl)
-    bm.faces.new([top[i], bot[i], bot[j], top[j]])
-bmesh.ops.triangulate(bm, faces=bm.faces[:])
+# A ring of floor between the walls and the platform (the platform's carved top shows in the middle).
+COUNT = 160
+HOLE = 15.05
+outer_pts, inner_pts = [], []
+for k in range(COUNT):
+    t = 2 * math.pi * k / COUNT
+    outer_pts.append(squircle(WALL - 0.3, N_EXP, t))
+    c, s_ = math.cos(t), math.sin(t)
+    m = max(abs(c), abs(s_))
+    inner_pts.append((HOLE * c / m, HOLE * s_ / m))   # the square hole, same direction
+loops = {}
+for name, pts, z in (("ot", outer_pts, -0.02), ("ob", outer_pts, -0.35), ("it", inner_pts, -0.02), ("ib", inner_pts, -0.35)):
+    loops[name] = [bm.verts.new((x, y, z)) for x, y in pts]
+for k in range(COUNT):
+    k2 = (k + 1) % COUNT
+    bm.faces.new([loops["it"][k], loops["it"][k2], loops["ot"][k2], loops["ot"][k]])   # top
+    bm.faces.new([loops["ib"][k], loops["ob"][k], loops["ob"][k2], loops["ib"][k2]])   # bottom
+    bm.faces.new([loops["ot"][k], loops["ot"][k2], loops["ob"][k2], loops["ob"][k]])   # outer side
+    bm.faces.new([loops["it"][k], loops["ib"][k], loops["ib"][k2], loops["it"][k2]])   # inner side
 new_obj("Floor_Inside", bm, FLOOR)
 pillow("White_Porch", (11.0, 6.0, 0.7), (0, yd + 3.2, -0.37), WHITE, exponent=3.5)
 pillow("Aqua_PorchEdge", (11.6, 6.6, 0.3), (0, yd + 3.2, -0.62), AQUA, exponent=3.5)
