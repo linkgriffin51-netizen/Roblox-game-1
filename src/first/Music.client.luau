@@ -24,6 +24,20 @@ sound.Looped = true
 sound.Volume = Config.Sounds.MusicVolume
 sound.Parent = SoundService
 sound:Play()
+print("[Music] Started audio " .. tostring(id) .. " (volume " .. tostring(sound.Volume) .. ")")
+
+-- Report what Roblox did with it. This shows in the Output window during a playtest.
+task.spawn(function()
+	local ok, problem = pcall(function()
+		game:GetService("ContentProvider"):PreloadAsync({ sound }, function(contentId, status)
+			print("[Music] Load result for " .. tostring(contentId) .. ": " .. tostring(status))
+		end)
+	end)
+	if not ok then
+		warn("[Music] Couldn't check the audio: " .. tostring(problem))
+	end
+	print("[Music] loaded=" .. tostring(sound.IsLoaded) .. ", length=" .. tostring(sound.TimeLength) .. " s, playing=" .. tostring(sound.IsPlaying))
+end)
 
 -- If it hasn't loaded after a while, say why (usually the audio isn't allowed in this experience).
 task.delay(20, function()
