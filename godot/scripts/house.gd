@@ -35,6 +35,12 @@ func _build_model() -> void:
 	house.name = "HouseModel"
 	add_child(house)
 
+	style(house)
+
+
+# Gives every piece of a house-style model its look, by the start of its name.
+# (Also used for the bridge.)
+static func style(root: Node) -> void:
 	var white := StandardMaterial3D.new()
 	white.albedo_color = Color(0.9, 0.93, 0.97)
 	white.roughness = 0.14
@@ -59,7 +65,7 @@ func _build_model() -> void:
 	glass.shader = GLASS_SHADER
 
 	var meshes: Array[MeshInstance3D] = []
-	_collect_meshes(house, meshes)
+	_collect_meshes(root, meshes)
 	for mesh in meshes:
 		var label := String(mesh.name)
 		if label.begins_with("Glass"):
@@ -76,7 +82,7 @@ func _build_model() -> void:
 			mesh.material_override = white
 
 
-func _collect_meshes(node: Node, into: Array[MeshInstance3D]) -> void:
+static func _collect_meshes(node: Node, into: Array[MeshInstance3D]) -> void:
 	if node is MeshInstance3D:
 		into.append(node)
 	for child in node.get_children():

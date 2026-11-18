@@ -22,6 +22,8 @@ Fall off the platform and you wake up back on it.
 ## What's in it
 - A vaporwave / slushwave soundtrack for the field and house (ElevenLabs), looping seamlessly; it fades in and out at the edge of the area.
 - A glossy Frutiger Aero glass house round the platform: rounded white walls, a band of glass between pillowy columns, aqua trim, an arched door (behind where you arrive), a glass dome with white ribs, a porch and two glowing lamps.
+- A moat round the house with simulated water (ported from the Roblox water engine): rolling waves, ripples that spread and bounce off the banks, a wake when you wade, splashes when you jump in, foam and depth colour. You can wade in (it slows you down) and walk out up the gentle banks.
+- A glossy arched bridge with glass side panels, aqua rails and glowing lamps, from the house's door across the moat.
 - A plain green field outside, with wide flat meadows, patches of rolling hills and a ring of big hills at the edge.
 - A 30 x 30 platform with wavy channels carved into one smooth mesh (you walk on a flat invisible floor over it).
 - A retro-desktop start menu and 5-second loading screen with a spinning Earth.

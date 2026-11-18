@@ -39,6 +39,7 @@ const CROUCH_VOLUME_DB := -23.0
 const LAND_VOLUME_DB := -10.0
 
 var crouched := false
+var water_depth := 0.0  # how deep in water your feet are (set by the moat)
 var _height := STAND_HEIGHT
 var _pitch := 0.0
 var _bob_phase := 0.0
@@ -84,6 +85,11 @@ func _ready() -> void:
 
 	floor_snap_length = 0.5
 	_load_footsteps()
+
+
+# Wading slows you down, and your footsteps go quiet.
+func set_water_depth(depth: float) -> void:
+	water_depth = depth
 
 
 # Switched off while the start menu is up, on when the game begins.
@@ -132,6 +138,7 @@ func _physics_process(delta: float) -> void:
 		speed = CROUCH_SPEED
 	elif Input.is_action_pressed("sprint"):
 		speed = SPRINT_SPEED
+	speed *= lerpf(1.0, 0.5, clampf(water_depth / 2.5, 0.0, 1.0))
 
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var direction := (global_transform.basis * Vector3(input.x, 0, input.y)).normalized()
@@ -241,7 +248,7 @@ func _update_footsteps(delta: float, _speed: float, moving: bool) -> void:
 	_was_on_floor = on_floor
 
 	var flat_speed := Vector3(velocity.x, 0, velocity.z).length()
-	if not on_floor or not moving or flat_speed < 2.0:
+	if not on_floor or not moving or flat_speed < 2.0 or water_depth > 0.3:
 		# Standing still: the next move starts with a step soon after.
 		_step_distance = maxf(_step_distance, STEP_STRIDE * 0.7)
 		return

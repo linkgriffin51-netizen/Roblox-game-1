@@ -6,11 +6,16 @@ extends Node3D
 const SIZE := 640.0          # studs across
 const STEP := 4.0            # mesh detail (studs between points)
 const GROUND := -0.35        # height of the flat ground near the house
-const HOUSE_FLAT := 45.0     # stays flat this far from the middle...
-const HOUSE_BLEND := 110.0   # ...and reaches full hilliness here
+const HOUSE_FLAT := 76.0     # stays flat this far from the middle...
+const HOUSE_BLEND := 130.0   # ...and reaches full hilliness here
 const HILL_HEIGHT := 30.0
 const RIM_START := 220.0     # the big hills round the edge begin here
 const RIM_HEIGHT := 70.0
+
+const MoatShape := preload("res://scripts/moat_shape.gd")
+const INNER_HALF := 52.0     # round the house the ground is finer (1 stud), with the moat dug in
+const INNER_STEP := 1.0
+const BED_COLOR := Color8(176, 214, 196)  # pale sandy aqua under the water
 
 const GRASS := Color8(86, 168, 58)
 const GRASS_LIGHT := Color8(132, 200, 86)
@@ -78,6 +83,10 @@ func _build() -> void:
 			colors.append(color.srgb_to_linear())
 	for j in n:
 		for i in n:
+			var x0 := -half + i * STEP
+			var z0 := -half + j * STEP
+			if x0 >= -INNER_HALF and x0 + STEP <= INNER_HALF and z0 >= -INNER_HALF and z0 + STEP <= INNER_HALF:
+				continue  # the finer ground round the house covers this
 			var a := j * stride + i
 			indices.append_array([a, a + 1, a + stride, a + 1, a + stride + 1, a + stride])
 
@@ -111,11 +120,18 @@ func _build() -> void:
 	var scaled := PackedFloat32Array()
 	scaled.resize(heights.size())
 	for k in heights.size():
-		scaled[k] = heights[k] / STEP
+		var gx := -half + (k % stride) * STEP
+		var gz := -half + (k / stride) * STEP
+		var deep := absf(gx) < INNER_HALF and absf(gz) < INNER_HALF
+		# Inside the finer area the height map drops well below the moat, so the finer
+		# ground's own collision (below) is what you walk on.
+		scaled[k] = (-30.0 if deep else heights[k]) / STEP
 	map.map_data = scaled
 	shape.shape = map
 	shape.scale = Vector3(STEP, STEP, STEP)
 	body.add_child(shape)
+
+	_build_inner(body)
 
 	# Invisible walls just inside the edge.
 	for side in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
@@ -125,3 +141,63 @@ func _build() -> void:
 		wall.shape = box
 		wall.position = side * (half - 8.0) + Vector3(0, 150, 0)
 		body.add_child(wall)
+
+
+# The ground round the house, at 1 stud detail, with the moat dug into it.
+func _build_inner(body: StaticBody3D) -> void:
+	var n := int(INNER_HALF * 2.0 / INNER_STEP)
+	var stride := n + 1
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var e := 0.25
+	for j in stride:
+		for i in stride:
+			var x := -INNER_HALF + i * INNER_STEP
+			var z := -INNER_HALF + j * INNER_STEP
+			var h := _inner_height(x, z)
+			vertices.append(Vector3(x, h, z))
+			var dx := _inner_height(x + e, z) - _inner_height(x - e, z)
+			var dz := _inner_height(x, z + e) - _inner_height(x, z - e)
+			normals.append(Vector3(-dx, 2.0 * e, -dz).normalized())
+			var color := GRASS.lerp(GRASS_DARK, clampf(_tint.get_noise_2d(x, z) * 0.6, 0.0, 0.35))
+			# Under the water the ground turns pale and sandy.
+			var under := clampf((MoatShape.WATER_Y + 0.2 - h) / 0.8, 0.0, 1.0)
+			color = color.lerp(BED_COLOR, under)
+			colors.append(color.srgb_to_linear())
+	for j in n:
+		for i in n:
+			var a := j * stride + i
+			indices.append_array([a, a + 1, a + stride, a + 1, a + stride + 1, a + stride])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = false
+	material.roughness = 0.95
+	material.metallic_specular = 0.1
+	mesh.surface_set_material(0, material)
+	var instance := MeshInstance3D.new()
+	instance.name = "GrassNearHouse"
+	instance.mesh = mesh
+	add_child(instance)
+
+	var faces := PackedVector3Array()
+	for k in indices:
+		faces.append(vertices[k])
+	var shape := CollisionShape3D.new()
+	var concave := ConcavePolygonShape3D.new()
+	concave.set_faces(faces)
+	shape.shape = concave
+	body.add_child(shape)
+
+
+func _inner_height(x: float, z: float) -> float:
+	return minf(height_at(x, z), MoatShape.ground_at(x, z))

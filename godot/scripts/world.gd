@@ -4,6 +4,7 @@ extends Node3D
 const Platform := preload("res://scripts/platform.gd")
 const House := preload("res://scripts/house.gd")
 const Field := preload("res://scripts/field.gd")
+const Moat := preload("res://scripts/moat.gd")
 const Player := preload("res://scripts/player.gd")
 const Menu := preload("res://scripts/menu.gd")
 const UiSound := preload("res://scripts/ui_sound.gd")
@@ -13,18 +14,22 @@ const FALL_LIMIT := -70.0
 
 var _player: CharacterBody3D
 var _sfx: Node
+var _moat: Node3D
 
 
 func _ready() -> void:
 	_add_environment()
 	add_child(Field.new())
 	add_child(House.new())
+	_moat = Moat.new()
+	add_child(_moat)
 	add_child(Platform.new())
 	_player = Player.new()
 	add_child(_player)
 	_respawn()
 	# The player waits behind the start menu.
 	_player.set_active(false)
+	_moat.player = _player
 	_sfx = UiSound.new()
 	add_child(_sfx)
 	var menu := Menu.new()
