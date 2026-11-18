@@ -169,6 +169,7 @@ local function placeSofa(model: Model, folder: Instance, O: Vector3)
 		end
 	end
 	-- Scale to the width in Config.
+	print(("[Sofa] loaded with %d parts"):format(#model:GetDescendants()))
 	local cf, size = model:GetBoundingBox()
 	local width = math.max(size.X, size.Z)
 	model:ScaleTo(model:GetScale() * Config.Assets.SofaWidth / width)
@@ -253,13 +254,25 @@ return function(Kit, Worlds, parent: Instance, _terrain: Terrain?)
 
 	-- The sofa loads from its Toolbox ID in the background (once an ID is set).
 	task.spawn(function()
+		print("[Sofa] loading asset " .. tostring(Config.Assets.SofaId) .. "...")
 		local sofa = AssetLoader.sofa()
-		if sofa and sofa:IsA("Model") then
-			local ok, err = pcall(placeSofa, sofa, folder, O)
-			if not ok then
-				warn("[Sofa] couldn't place it: " .. tostring(err))
-				sofa:Destroy()
+		if not sofa then
+			warn("[Sofa] the asset didn't load (see the [Assets] message above), so there is no sofa")
+			return
+		end
+		if not sofa:IsA("Model") then
+			-- A folder of parts: turn it into a model so it can be moved and scaled.
+			local wrapper = Instance.new("Model")
+			for _, child in sofa:GetChildren() do
+				child.Parent = wrapper
 			end
+			sofa:Destroy()
+			sofa = wrapper
+		end
+		local ok, err = pcall(placeSofa, sofa, folder, O)
+		if not ok then
+			warn("[Sofa] couldn't place it: " .. tostring(err))
+			sofa:Destroy()
 		end
 	end)
 

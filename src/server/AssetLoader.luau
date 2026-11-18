@@ -18,6 +18,13 @@ local function load(id: number, label: string): Instance?
 		return nil
 	end
 	local model = container:FindFirstChildWhichIsA("Model") or container:FindFirstChildWhichIsA("Folder")
+	if not model and #container:GetChildren() > 0 then
+		-- An import that is just loose parts (e.g. a single mesh): wrap them in a model.
+		model = Instance.new("Model")
+		for _, child in container:GetChildren() do
+			child.Parent = model
+		end
+	end
 	if model then
 		model.Parent = nil
 	end
