@@ -78,7 +78,6 @@ Config.Sounds = {
 Config.Assets = {
 	InventoryOrbId = 136586208372378,
 	BubbleGunId = 96956888808298,
-	BedroomId = 96353514028350, -- the frutiger aero bedroom the player stands in
 }
 
 -- Bubble blowing gun: starts in your inventory. Hold to keep blowing bubbles.

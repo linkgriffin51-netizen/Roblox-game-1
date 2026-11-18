@@ -28,8 +28,8 @@ export type World = {
 Worlds.List = {
 	{
 		Name = "Platform",
-		Title = "the bedroom",
-		Subtitle = "a dreamy room in the sky",
+		Title = "the platform",
+		Subtitle = "a little gray place in the sky",
 		Origin = Vector3.new(0, 0, 0),
 		Theme = {
 			ClockTime = 13,
