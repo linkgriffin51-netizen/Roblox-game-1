@@ -5,6 +5,8 @@ extends CanvasLayer
 
 signal finished
 
+var sfx: Node  # plays the startup chime and clicks (set by world.gd)
+
 const Glass := preload("res://scripts/glass.gd")
 const Backdrop := preload("res://scripts/backdrop.gd")
 const PixelEarth := preload("res://scripts/pixel_earth.gd")
@@ -33,6 +35,9 @@ var _bob := 0.0
 
 func _ready() -> void:
 	layer = 100
+	if sfx:
+		# The "boot up" chime, a moment after the desktop appears.
+		get_tree().create_timer(0.35).timeout.connect(sfx.startup)
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
@@ -318,6 +323,8 @@ func _on_play() -> void:
 	if _launched:
 		return
 	_launched = true
+	if sfx:
+		sfx.click(1.0, -6.0)
 	_selection.color.a = 0.6  # highlighted, like a selected desktop icon
 	await get_tree().create_timer(0.25).timeout
 	var flash_in := create_tween()

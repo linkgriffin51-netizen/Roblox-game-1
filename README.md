@@ -23,6 +23,7 @@ Fall off the platform and you wake up back on it.
 - A 30 x 30 platform with wavy channels carved into one smooth mesh (you walk on a flat invisible floor over it).
 - A retro-desktop start menu and 5-second loading screen with a spinning Earth.
 - A glass inventory orb in 3D (glass shaders, clownfish model) over a bokeh-blurred world, plus a glass hotbar.
+- Frutiger Aero interface sounds (a glass click used for every button, and a dreamy startup chime when the menu opens), made with ElevenLabs.
 - Footstep sounds (16 clips, varied pitch; heavier when you land, quieter when crouched, quicker when sprinting).
 - A water-look sofa on the platform's far edge (its look is a shader, with no image files).
 - Items and abilities: a fresh start (none yet).

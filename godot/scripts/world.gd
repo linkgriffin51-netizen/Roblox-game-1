@@ -4,10 +4,12 @@ extends Node3D
 const Platform := preload("res://scripts/platform.gd")
 const Player := preload("res://scripts/player.gd")
 const Menu := preload("res://scripts/menu.gd")
+const UiSound := preload("res://scripts/ui_sound.gd")
 const InventoryUI := preload("res://scripts/inventory_ui.gd")
 const FALL_LIMIT := -70.0
 
 var _player: CharacterBody3D
+var _sfx: Node
 
 
 func _ready() -> void:
@@ -18,7 +20,10 @@ func _ready() -> void:
 	_respawn()
 	# The player waits behind the start menu.
 	_player.set_active(false)
+	_sfx = UiSound.new()
+	add_child(_sfx)
 	var menu := Menu.new()
+	menu.sfx = _sfx
 	add_child(menu)
 	menu.finished.connect(_on_menu_finished)
 
@@ -27,6 +32,7 @@ func _on_menu_finished() -> void:
 	_player.set_active(true)
 	var inventory_ui := InventoryUI.new()
 	inventory_ui.player = _player
+	inventory_ui.sfx = _sfx
 	add_child(inventory_ui)
 
 

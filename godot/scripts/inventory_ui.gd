@@ -10,6 +10,7 @@ const Hotbar := preload("res://scripts/hotbar.gd")
 const BLUR_SHADER := preload("res://shaders/bokeh_blur.gdshader")
 
 var player: Node  # told to stop moving while the orb is open
+var sfx: Node  # interface sounds (set by world.gd)
 
 var inventory: Node
 var hotbar: CanvasLayer
@@ -50,6 +51,7 @@ func _ready() -> void:
 	hotbar.inventory = inventory
 	add_child(hotbar)
 	hotbar.slot_pressed.connect(_on_hotbar_pressed)
+	hotbar.slot_changed.connect(func(_i: int) -> void: _click(1.1, -13.0))
 
 	_build_button()
 	_build_hint()
@@ -127,8 +129,14 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+func _click(pitch: float = 1.0, volume_db: float = -9.0) -> void:
+	if sfx:
+		sfx.click(pitch, volume_db)
+
+
 func toggle() -> void:
 	_open = not _open
+	_click(1.2 if _open else 0.85, -7.0)
 	# Free (or take back) the mouse first, so it reacts at once.
 	if player and player.has_method("set_active"):
 		player.set_active(not _open)
@@ -150,7 +158,10 @@ func _refresh_orb() -> void:
 
 
 func _on_orb_tapped(index: int) -> void:
-	if not inventory.move_to_hotbar(index):
+	if inventory.move_to_hotbar(index):
+		_click(1.4, -8.0)
+	else:
+		_click(0.6, -9.0)
 		hotbar.shake()
 		_say("your hotbar is full - put something away first")
 
@@ -158,8 +169,12 @@ func _on_orb_tapped(index: int) -> void:
 func _on_hotbar_pressed(slot: int) -> void:
 	if not _open:
 		return
-	if inventory.hotbar[slot] != "" and not inventory.put_away(slot):
-		_say("your inventory is full")
+	if inventory.hotbar[slot] != "":
+		if inventory.put_away(slot):
+			_click(0.85, -8.0)
+		else:
+			_click(0.6, -9.0)
+			_say("your inventory is full")
 
 
 func _say(text: String) -> void:
