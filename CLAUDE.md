@@ -25,7 +25,7 @@ A Godot 4.4 binary can be downloaded and run headless/with xvfb in the cloud ses
 ## Project layout
 - `godot/scripts/`: `world.gd` (scene, sky, flow), `platform.gd`, `player.gd`, `menu.gd`, `inventory*.gd`, `orb_view.gd`, `hotbar.gd`, `glass.gd`.
 - `godot/shaders/`: glass panel, orb glass, bokeh blur.
-- `godot/assets/`: models (inventory orb, sofa); `godot/assets/sfx/`: footstep clips (from `assets/source/Footsteps.mp3`), `ui_click.ogg`, `startup_chime.ogg` (ElevenLabs, sources in `assets/source/`).
+- `godot/assets/`: models (inventory orb, sofa); `godot/assets/sfx/`: footstep clips (from `assets/source/GlassSteps.mp3`; the earlier set was `Footsteps.mp3`), `ui_click.ogg`, `startup_chime.ogg` (ElevenLabs, sources in `assets/source/`).
 
 ## Why textures are never VRAM-compressed (important)
 Godot 4.7 on the user's Mac crashes (`MTLHeapDescriptor ... Placement heap type is not supported`, via `vkAllocateMemory`

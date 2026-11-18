@@ -19,7 +19,7 @@ const BOB_SWAY := 0.08
 const BOB_FREQUENCY := 0.4
 
 # Footsteps: one step every so many studs walked (walk / sprint / crouch).
-const STEP_COUNT := 16
+const STEP_COUNT := 32  # most clips to look for (it loads however many exist)
 const STEP_STRIDE := 7.5
 const SPRINT_STRIDE := 8.7
 const CROUCH_STRIDE := 5.0
@@ -166,8 +166,9 @@ func _update_camera(delta: float, walking: bool) -> void:
 func _load_footsteps() -> void:
 	for i in STEP_COUNT:
 		var path := "res://assets/sfx/footstep_%02d.ogg" % (i + 1)
-		if ResourceLoader.exists(path):
-			_steps.append(load(path))
+		if not ResourceLoader.exists(path):
+			break
+		_steps.append(load(path))
 	# Two players, taking turns, so quick steps never cut each other off.
 	for i in 2:
 		var player := AudioStreamPlayer.new()
