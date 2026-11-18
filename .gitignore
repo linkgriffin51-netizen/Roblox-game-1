@@ -3,3 +3,9 @@
 *.rbxl.lock
 *.rbxlx.lock
 .DS_Store
+
+# Godot
+godot/.godot/
+godot/*.translation
+# Export builds
+godot/build/
