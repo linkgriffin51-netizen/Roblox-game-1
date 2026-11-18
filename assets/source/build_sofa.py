@@ -5,19 +5,15 @@ Run: blender --background --python build_sofa.py -- <texture.jpg> <out_dir>
 import bpy, bmesh, math, sys, os, random
 from mathutils import Vector, Matrix
 
-tex_path, out = sys.argv[-2], sys.argv[-1]
+out = sys.argv[-1]
 os.makedirs(out, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
-# One shiny, slightly glassy material using the water picture.
+# A plain material: the water look is a shader in the game, so the model carries no image.
 mat = bpy.data.materials.new("WaterFabric")
 mat.use_nodes = True
-nt = mat.node_tree
-bsdf = nt.nodes["Principled BSDF"]
-img = nt.nodes.new("ShaderNodeTexImage")
-img.image = bpy.data.images.load(tex_path)
-nt.links.new(img.outputs["Color"], bsdf.inputs["Base Color"])
-bsdf.inputs["Roughness"].default_value = 0.22
+mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.2, 0.55, 0.95, 1)
+mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.22
 
 def pillow(name, size, center, exponent=3.2, n=11, rot=(0, 0, 0), dent=0.0, seed=0):
     """A soft cushion: a cube turned into a rounded 'superellipsoid', with an
@@ -71,44 +67,9 @@ for i in range(3):
     x = -inner / 2 + cw * (i + 0.5)
     parts.append(pillow(f"BackCushion{i}", (cw * 0.96, 0.32, 0.62), (x, 0.28, 1.0), exponent=3.0, rot=(math.radians(-10), 0, 0), dent=0.06, seed=20 + i))
 
-# UVs: unwrap each piece.
-bpy.ops.object.select_all(action='DESELECT')
 for o in parts:
-    bpy.context.view_layer.objects.active = o
-    o.select_set(True)
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.cube_project(cube_size=1.0, correct_aspect=True, clip_to_bounds=False, scale_to_bounds=True)
-    bpy.ops.object.mode_set(mode='OBJECT')
-    o.select_set(False)
     o.data.calc_loop_triangles()
 print("triangles:", sum(len(o.data.loop_triangles) for o in parts))
-
-# Preview render.
-sc = bpy.context.scene
-sc.world = bpy.data.worlds.new("w"); sc.world.color = (0.75, 0.88, 1.0)
-sun = bpy.data.lights.new("sun", 'SUN'); sun.energy = 3.0
-so = bpy.data.objects.new("sun", sun); so.rotation_euler = (math.radians(50), math.radians(10), math.radians(-35)); sc.collection.objects.link(so)
-cam_d = bpy.data.cameras.new("cam"); cam_d.lens = 38
-cam = bpy.data.objects.new("cam", cam_d); sc.collection.objects.link(cam); sc.camera = cam
-bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 0, 0))
-floor = bpy.context.object
-fm = bpy.data.materials.new("floor"); fm.use_nodes = True
-fm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.35, 0.55, 0.8, 1)
-floor.data.materials.append(fm)
-sc.render.engine = 'CYCLES'; sc.cycles.samples = 48; sc.cycles.device = 'CPU'
-sc.render.resolution_x = 1280; sc.render.resolution_y = 800
-for label, loc, target in [("front", (2.6, -5.2, 2.4), (0, 0, 0.6)), ("side", (-5.5, -1.2, 1.8), (0, 0, 0.6))]:
-    cam.location = loc
-    direction = Vector(target) - Vector(loc)
-    cam.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()
-    sc.render.filepath = os.path.join(out, f"preview_{label}.png")
-    floor.hide_render = False
-    bpy.ops.render.render(write_still=True)
-
-floor.select_set(False)
-bpy.data.objects.remove(floor, do_unlink=True)
-bpy.data.objects.remove(so, do_unlink=True); bpy.data.objects.remove(cam, do_unlink=True)
 bpy.ops.object.select_all(action='DESELECT')
 for o in parts:
     o.select_set(True)

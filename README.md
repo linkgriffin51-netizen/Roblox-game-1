@@ -23,7 +23,7 @@ Fall off the platform and you wake up back on it.
 - A 30 x 30 platform with wavy channels carved into one smooth mesh (you walk on a flat invisible floor over it).
 - A retro-desktop start menu and 5-second loading screen with a spinning Earth.
 - A glass inventory orb in 3D (glass shaders, clownfish model) over a bokeh-blurred world, plus a glass hotbar.
-- A sofa on the platform's far edge.
+- A water-look sofa on the platform's far edge (its look is a shader, with no image files).
 - Items and abilities: a fresh start (none yet).
 
 The Roblox version is in git history (last commit that has it: `0b0da25`; restore it with `git checkout 0b0da25 -- src default.project.json`).
