@@ -4,7 +4,7 @@ extends Node3D
 const Platform := preload("res://scripts/platform.gd")
 const Player := preload("res://scripts/player.gd")
 const Menu := preload("res://scripts/menu.gd")
-const Hotbar := preload("res://scripts/hotbar.gd")
+const InventoryUI := preload("res://scripts/inventory_ui.gd")
 const FALL_LIMIT := -70.0
 
 var _player: CharacterBody3D
@@ -25,7 +25,9 @@ func _ready() -> void:
 
 func _on_menu_finished() -> void:
 	_player.set_active(true)
-	add_child(Hotbar.new())
+	var inventory_ui := InventoryUI.new()
+	inventory_ui.player = _player
+	add_child(inventory_ui)
 
 
 func _respawn() -> void:
