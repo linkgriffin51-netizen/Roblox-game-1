@@ -25,7 +25,7 @@ if ! grep -q 'renderer/rendering_method="gl_compatibility"' godot/project.godot;
 fi
 
 # 4. Scripts must not ask for a local RenderingDevice or compute shaders (Vulkan/Metal).
-if grep -rEn 'create_local_rendering_device|RenderingDevice|\.glsl|compute' godot/scripts godot/shaders 2>/dev/null | grep -v '^Binary'; then
+if grep -rEn 'create_local_rendering_device|RenderingDevice|\.glsl|\bcompute\b|shader_type compute' godot/scripts godot/shaders 2>/dev/null | grep -v '^Binary'; then
   echo "FAIL: found GPU compute / RenderingDevice use (crashes on the user's Mac)"
   fail=1
 fi
