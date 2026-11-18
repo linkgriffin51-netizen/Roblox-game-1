@@ -33,3 +33,8 @@ in an import worker thread) when it imports a texture with VRAM compression, bec
 their old Intel Iris cannot do. `project.godot` has `[importer_defaults] texture` set to lossless (`compress/mode=0`,
 `detect_3d/compress_to=0`) so all textures import without the GPU. Keep it that way.
 If the crash returns, delete leftover `godot/assets/*_*.jpg` + `*.import` files and `godot/.godot`.
+
+## Before EVERY push that touches `godot/`
+Run `tools/check-godot-safe.sh`. It must print `OK`. It guards against the known crash (GPU texture compression, Vulkan/Metal paths).
+Never enable VRAM compression, GPU particles/compute shaders, `RenderingDevice`, or change the renderer from `gl_compatibility`
+without telling the user first. If a new asset adds textures, check its `.import` shows `compress/mode=0` before pushing.

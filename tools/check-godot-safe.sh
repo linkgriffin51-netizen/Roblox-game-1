@@ -1,0 +1,34 @@
+#!/bin/bash
+# Run before every push. Fails if anything could make Godot crash on the user's Mac
+# (old Intel Iris GPU: GPU texture compression / Vulkan paths abort the editor).
+cd "$(dirname "$0")/.."
+fail=0
+
+# 1. Textures must import lossless by default.
+if ! grep -q '"compress/mode": 0' godot/project.godot || ! grep -q '"detect_3d/compress_to": 0' godot/project.godot; then
+  echo "FAIL: godot/project.godot is missing the lossless [importer_defaults] texture setting"
+  fail=1
+fi
+
+# 2. No committed .import file may use compressed textures.
+for f in $(git ls-files 'godot/**/*.import' 2>/dev/null); do
+  if grep -q '^compress/mode=[1-9]' "$f"; then
+    echo "FAIL: $f uses VRAM/Basis compression"
+    fail=1
+  fi
+done
+
+# 3. The renderer must stay OpenGL compatibility.
+if ! grep -q 'renderer/rendering_method="gl_compatibility"' godot/project.godot; then
+  echo "FAIL: renderer is not gl_compatibility"
+  fail=1
+fi
+
+# 4. Scripts must not ask for a local RenderingDevice or compute shaders (Vulkan/Metal).
+if grep -rEn 'create_local_rendering_device|RenderingDevice|\.glsl|compute' godot/scripts godot/shaders 2>/dev/null | grep -v '^Binary'; then
+  echo "FAIL: found GPU compute / RenderingDevice use (crashes on the user's Mac)"
+  fail=1
+fi
+
+[ $fail -eq 0 ] && echo "OK: Godot safety checks passed"
+exit $fail
