@@ -18,6 +18,16 @@ const BOB_HEIGHT := 0.35
 const BOB_SWAY := 0.08
 const BOB_FREQUENCY := 0.4
 
+# Footsteps: one step every so many studs walked (walk / sprint / crouch).
+const STEP_COUNT := 16
+const STEP_STRIDE := 7.5
+const SPRINT_STRIDE := 8.7
+const CROUCH_STRIDE := 5.0
+const STEP_VOLUME_DB := -9.0       # walking
+const SPRINT_VOLUME_DB := -6.0
+const CROUCH_VOLUME_DB := -17.0
+const LAND_VOLUME_DB := -4.0
+
 var crouched := false
 var _height := STAND_HEIGHT
 var _pitch := 0.0
@@ -28,6 +38,14 @@ var _shape: CollisionShape3D
 var _capsule: CapsuleShape3D
 var _head: Node3D
 var _camera: Camera3D
+
+var _steps: Array[AudioStream] = []
+var _step_players: Array[AudioStreamPlayer] = []
+var _next_player := 0
+var _last_step := -1
+var _step_distance := 0.0
+var _was_on_floor := true
+var _fall_speed := 0.0
 
 
 func _ready() -> void:
@@ -51,6 +69,7 @@ func _ready() -> void:
 	_camera.make_current()
 
 	floor_snap_length = 0.5
+	_load_footsteps()
 
 
 # Switched off while the start menu is up, on when the game begins.
@@ -113,7 +132,9 @@ func _physics_process(delta: float) -> void:
 			velocity.y = JUMP_SPEED
 	else:
 		velocity.y -= GRAVITY * delta
+	_fall_speed = -velocity.y
 	move_and_slide()
+	_update_footsteps(delta, speed, input.length() > 0.1)
 
 	_update_camera(delta, input.length() > 0.1 and is_on_floor())
 
@@ -137,3 +158,65 @@ func _update_camera(delta: float, walking: bool) -> void:
 	var dip := (absf(sin(_bob_phase)) - 0.5) * BOB_HEIGHT * _bob_amount
 	var side := cos(_bob_phase) * BOB_SWAY * _bob_amount
 	_head.position = Vector3(side, _height - EYE_BELOW_TOP + dip, 0)
+
+
+# ---------------------------------------------------------------------------
+# Footsteps
+# ---------------------------------------------------------------------------
+func _load_footsteps() -> void:
+	for i in STEP_COUNT:
+		var path := "res://assets/sfx/footstep_%02d.ogg" % (i + 1)
+		if ResourceLoader.exists(path):
+			_steps.append(load(path))
+	# Two players, taking turns, so quick steps never cut each other off.
+	for i in 2:
+		var player := AudioStreamPlayer.new()
+		add_child(player)
+		_step_players.append(player)
+
+
+func _play_step(volume_db: float, pitch: float) -> void:
+	if _steps.is_empty():
+		return
+	# Never the same clip twice in a row.
+	var index := randi() % _steps.size()
+	if index == _last_step:
+		index = (index + 1) % _steps.size()
+	_last_step = index
+	var player := _step_players[_next_player]
+	_next_player = (_next_player + 1) % _step_players.size()
+	player.stream = _steps[index]
+	player.volume_db = volume_db + randf_range(-1.5, 1.0)
+	player.pitch_scale = pitch * randf_range(0.94, 1.08)
+	player.play()
+
+
+func _update_footsteps(delta: float, _speed: float, moving: bool) -> void:
+	var on_floor := is_on_floor()
+	# A heavier step when you land from a jump or a fall.
+	if on_floor and not _was_on_floor and _fall_speed > 18.0:
+		_play_step(LAND_VOLUME_DB, 0.85)
+		_step_distance = 0.0
+	_was_on_floor = on_floor
+
+	var flat_speed := Vector3(velocity.x, 0, velocity.z).length()
+	if not on_floor or not moving or flat_speed < 2.0:
+		# Standing still: the next move starts with a step soon after.
+		_step_distance = maxf(_step_distance, STEP_STRIDE * 0.7)
+		return
+
+	var stride := STEP_STRIDE
+	var volume := STEP_VOLUME_DB
+	var pitch := 1.0
+	if crouched:
+		stride = CROUCH_STRIDE
+		volume = CROUCH_VOLUME_DB
+		pitch = 0.92
+	elif Input.is_action_pressed("sprint"):
+		stride = SPRINT_STRIDE
+		volume = SPRINT_VOLUME_DB
+		pitch = 1.05
+	_step_distance += flat_speed * delta
+	if _step_distance >= stride:
+		_step_distance = 0.0
+		_play_step(volume, pitch)
