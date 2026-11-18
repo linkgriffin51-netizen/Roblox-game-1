@@ -20,6 +20,7 @@ A first-person game set on a frutiger aero blue platform in the sky, made with [
 Fall off the platform and you wake up back on it.
 
 ## What's in it
+- A vaporwave / slushwave soundtrack for the field and house (ElevenLabs), looping seamlessly; it fades in and out at the edge of the area.
 - A glossy Frutiger Aero glass house round the platform: rounded white walls, a band of glass between pillowy columns, aqua trim, an arched door (behind where you arrive), a glass dome with white ribs, a porch and two glowing lamps.
 - A plain green field outside, with wide flat meadows, patches of rolling hills and a ring of big hills at the edge.
 - A 30 x 30 platform with wavy channels carved into one smooth mesh (you walk on a flat invisible floor over it).

@@ -8,6 +8,7 @@ const Player := preload("res://scripts/player.gd")
 const Menu := preload("res://scripts/menu.gd")
 const UiSound := preload("res://scripts/ui_sound.gd")
 const InventoryUI := preload("res://scripts/inventory_ui.gd")
+const AreaMusic := preload("res://scripts/area_music.gd")
 const FALL_LIMIT := -70.0
 
 var _player: CharacterBody3D
@@ -38,6 +39,10 @@ func _on_menu_finished() -> void:
 	inventory_ui.player = _player
 	inventory_ui.sfx = _sfx
 	add_child(inventory_ui)
+	# The field and house soundtrack (it only plays while you're in that area).
+	var music := AreaMusic.new()
+	music.player = _player
+	add_child(music)
 
 
 func _respawn() -> void:

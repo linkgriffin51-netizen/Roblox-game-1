@@ -27,7 +27,7 @@ A Godot 4.4 binary can be downloaded and run headless/with xvfb in the cloud ses
 - `godot/shaders/`: glass panel, orb glass, house glass, water fabric (sofa), bokeh blur.
 - House model source: `assets/source/build_house.py` (Blender bpy; squircle walls, numbers must match `house.gd`).
 - `godot/assets/sky/sky_panorama.jpg`: the skybox, built by `assets/source/sky/build_sky.py` from `SkyArt.png` (the user approved this one image; the safety check allows only it). The painting is wrapped 140 degrees round the horizon, the rest filled with clouds cut from the painting itself.
-- `godot/assets/`: models (inventory orb, sofa); `godot/assets/sfx/`: footstep clips (from `assets/source/GlassSteps.mp3`; the earlier set was `Footsteps.mp3`), `ui_click.ogg`, `startup_chime.ogg`, `jump.ogg` (ElevenLabs, sources in `assets/source/`).
+- `godot/assets/`: models (inventory orb, sofa); `godot/assets/sfx/`: footstep clips (from `assets/source/GlassSteps.mp3`; the earlier set was `Footsteps.mp3`), `ui_click.ogg`, `startup_chime.ogg`, `jump.ogg` (ElevenLabs, sources in `assets/source/`); `godot/assets/music/main_area.ogg`: field + house soundtrack (from `assets/source/MainAreaMusic.mp3`, end crossfaded into start for a seamless loop), played by `area_music.gd` only inside its area.
 
 ## Why textures are never VRAM-compressed (important)
 Godot 4.7 on the user's Mac crashes (`MTLHeapDescriptor ... Placement heap type is not supported`, via `vkAllocateMemory`
