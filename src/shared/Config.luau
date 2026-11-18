@@ -68,7 +68,7 @@ Config.Mobile = {
 Config.Sounds = {
 	GlassTinkId = nil, -- the soft glass tink when an inventory slot settles back onto the orb
 	GlassTinkVolume = 0.15, -- keep it gentle
-	MusicId = 16819775156, -- the Frutiger Aero soundtrack, looped all the time
+	MusicId = 1837453419, -- "Aquatic Dream", looped all the time
 	MusicVolume = 0.4, -- 0 to 1; lower it if the music is too loud next to other sounds
 }
 
