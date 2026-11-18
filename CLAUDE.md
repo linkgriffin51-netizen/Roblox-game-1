@@ -26,3 +26,10 @@ A Godot 4.4 binary can be downloaded and run headless/with xvfb in the cloud ses
 - `godot/scripts/`: `world.gd` (scene, sky, flow), `platform.gd`, `player.gd`, `menu.gd`, `inventory*.gd`, `orb_view.gd`, `hotbar.gd`, `glass.gd`.
 - `godot/shaders/`: glass panel, orb glass, bokeh blur.
 - `godot/assets/`: models (inventory orb, sofa).
+
+## Why textures are never VRAM-compressed (important)
+Godot 4.7 on the user's Mac crashes (`MTLHeapDescriptor ... Placement heap type is not supported`, via `vkAllocateMemory`
+in an import worker thread) when it imports a texture with VRAM compression, because that uses a GPU compute path (Vulkan/Metal)
+their old Intel Iris cannot do. `project.godot` has `[importer_defaults] texture` set to lossless (`compress/mode=0`,
+`detect_3d/compress_to=0`) so all textures import without the GPU. Keep it that way.
+If the crash returns, delete leftover `godot/assets/*_*.jpg` + `*.import` files and `godot/.godot`.
