@@ -28,6 +28,12 @@ local function load(id: number, label: string): Instance?
 	return model
 end
 
+-- The bedroom model (yields while it loads). nil if no ID is set or it fails.
+function AssetLoader.bedroom(): Instance?
+	local id = Config.Assets.BedroomId
+	return id and load(id, "Bedroom") or nil
+end
+
 local bubbleGun: Instance? = nil
 local bubbleGunLoaded = false
 

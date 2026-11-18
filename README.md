@@ -1,6 +1,6 @@
 # roblox-game-1
 
-A first-person game set on a small gray platform in the sky. Synced into Roblox Studio with [Rojo](https://rojo.space).
+A first-person game set on a frutiger aero bedroom floating in the sky. Synced into Roblox Studio with [Rojo](https://rojo.space).
 
 ## Sync into Studio
 1. In Terminal, in this folder, run: `rojo serve`
@@ -25,7 +25,7 @@ Built for phones first; keyboard and mouse also work.
 Fall off the platform and you wake up back on it.
 
 ## The setting
-One gray platform, 30 studs long and wide, floating in the sky. Everything else (items, inventory, abilities, menu) is described below.
+A frutiger aero bedroom (Toolbox ID in `Config.Assets.BedroomId`) floating in the sky with no walls. If it fails to load, a 30 stud gray platform is used instead. Everything else (items, inventory, abilities, menu) is described below.
 
 ## What's in it
 - `src/shared/Worlds.luau`: the list of places (just the platform) with its sky, light and fog settings.
