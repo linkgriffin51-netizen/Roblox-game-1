@@ -22,6 +22,16 @@ local function load(id: number, label: string): Instance?
 		model.Parent = nil
 	end
 	container:Destroy()
+	-- Models only supply looks. Any script hidden inside one is removed, so a
+	-- tampered model can't run code in the game.
+	if model then
+		for _, d in model:GetDescendants() do
+			if d:IsA("BaseScript") or d:IsA("ModuleScript") then
+				warn("[Assets] Removed a script (" .. d:GetFullName() .. ") from " .. label)
+				d:Destroy()
+			end
+		end
+	end
 	if not model then
 		warn("[Assets] Asset " .. tostring(id) .. " (" .. label .. ") has no model inside it")
 	end
