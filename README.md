@@ -37,7 +37,7 @@ One gray platform, 30 studs long and wide, floating in the sky. Everything else 
 - `src/client/Coffee.client.luau`: tap / hold controls, the cup in front of the camera, the aiming arc, and spilled-coffee drops and puddles.
 - `src/server/Inventory.server.luau` + `src/client/Inventory.client.luau`: the hotbar, the inventory button and window (inventory survives respawning).
 - `src/client/InventoryOrb.luau` + `src/shared/OrbMath.luau`: the inventory as a spinning glass orb; slots near the middle rise into bubbles.
-- `src/first/Music.client.luau`: plays the soundtrack on a loop the whole time (the ID and volume are in `Config.Sounds`).
+- `src/first/Music.client.luau`: plays the soundtrack on a loop once the start menu closes (the ID and volume are in `Config.Sounds`).
 - `src/first/Menu.client.luau`: the start menu (retro desktop with a liquid-glass "play" app) and the 5-second loading screen. Runs from ReplicatedFirst so it shows first.
 - `src/first/Glass.luau`: the liquid-glass look shared by every button and panel.
 - `src/client/Bokeh.luau`: while the inventory is open, the world goes out of focus and its lights become soft bokeh discs.
