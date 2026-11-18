@@ -25,6 +25,7 @@ A Godot 4.4 binary can be downloaded and run headless/with xvfb in the cloud ses
 ## Project layout
 - `godot/scripts/`: `world.gd` (scene, sky, flow), `platform.gd`, `player.gd`, `menu.gd`, `inventory*.gd`, `orb_view.gd`, `hotbar.gd`, `glass.gd`.
 - `godot/shaders/`: glass panel, orb glass, bokeh blur.
+- `godot/assets/sky/sky_panorama.jpg`: the skybox, built by `assets/source/sky/build_sky.py` from `SkyArt.png` (the user approved this one image; the safety check allows only it). The painting is wrapped 140 degrees round the horizon, the rest filled with clouds cut from the painting itself.
 - `godot/assets/`: models (inventory orb, sofa); `godot/assets/sfx/`: footstep clips (from `assets/source/GlassSteps.mp3`; the earlier set was `Footsteps.mp3`), `ui_click.ogg`, `startup_chime.ogg`, `jump.ogg` (ElevenLabs, sources in `assets/source/`).
 
 ## Why textures are never VRAM-compressed (important)
