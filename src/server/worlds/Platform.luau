@@ -1,6 +1,10 @@
 -- The setting: a frutiger aero blue platform floating in the sky. 30 studs long
 -- and wide, with its top at height 0. Wavy channels are carved into the top,
 -- and the floor of each channel is white, like foam.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local AssetLoader = require(script.Parent.Parent.AssetLoader)
+local Config = require(ReplicatedStorage.Shared.Config)
+
 local SIZE = 30
 local HALF = SIZE / 2
 local SLICE = 0.12 -- how finely the waves are cut (thin enough to look smooth)
@@ -151,6 +155,48 @@ local function carvedMesh(folder: Instance, O: Vector3): boolean
 	return true
 end
 
+-- Sets the sofa on the far edge (the +Z side, in front of where players arrive),
+-- facing the middle with its back to the edge. Works out which way the model
+-- faces from where its tall back cushions are.
+local function placeSofa(model: Model, folder: Instance, O: Vector3)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = true
+			if d:IsA("MeshPart") then
+				d.CollisionFidelity = Enum.CollisionFidelity.Box
+			end
+		end
+	end
+	-- Scale to the width in Config.
+	local cf, size = model:GetBoundingBox()
+	local width = math.max(size.X, size.Z)
+	model:ScaleTo(model:GetScale() * Config.Assets.SofaWidth / width)
+	cf, size = model:GetBoundingBox()
+
+	-- The long side is the width; the other is depth. The back is the end where
+	-- the highest parts are.
+	local depthAxis = if size.X >= size.Z then cf.LookVector else cf.RightVector
+	local top = cf.Position.Y + size.Y / 2
+	local sum, count = 0, 0
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and d.Position.Y + d.Size.Y / 2 > top - size.Y * 0.2 then
+			sum += (d.Position - cf.Position):Dot(depthAxis)
+			count += 1
+		end
+	end
+	local backDir = depthAxis * (if sum >= 0 then 1 else -1)
+	backDir = Vector3.new(backDir.X, 0, backDir.Z).Unit
+	local angle = math.atan2(backDir:Cross(Vector3.zAxis).Y, backDir:Dot(Vector3.zAxis))
+	model:PivotTo(CFrame.Angles(0, angle, 0) * model:GetPivot())
+
+	cf, size = model:GetBoundingBox()
+	local target = Vector3.new(O.X, O.Y + size.Y / 2 - 0.05, O.Z + HALF - size.Z / 2 - 0.6)
+	model:PivotTo(model:GetPivot() + (target - cf.Position))
+	model.Parent = folder
+	print(("[Sofa] placed, %.1f x %.1f x %.1f studs"):format(size.X, size.Y, size.Z))
+end
+
 return function(Kit, Worlds, parent: Instance, _terrain: Terrain?)
 	local world = Worlds.get("Platform")
 	local O = world.Origin
@@ -204,6 +250,18 @@ return function(Kit, Worlds, parent: Instance, _terrain: Terrain?)
 			end
 		end
 	end
+
+	-- The sofa loads from its Toolbox ID in the background (once an ID is set).
+	task.spawn(function()
+		local sofa = AssetLoader.sofa()
+		if sofa and sofa:IsA("Model") then
+			local ok, err = pcall(placeSofa, sofa, folder, O)
+			if not ok then
+				warn("[Sofa] couldn't place it: " .. tostring(err))
+				sofa:Destroy()
+			end
+		end
+	end)
 
 	for _, part in folder:GetDescendants() do
 		if part:IsA("BasePart") and part ~= floor then
