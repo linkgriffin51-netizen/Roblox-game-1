@@ -1,0 +1,228 @@
+extends Node3D
+# A glossy blue buddy standing outside by the water. His head, body and floating round
+# hands each bob gently on their own. Look at him and click to talk: a soft white 3D
+# speech bubble pops up above him saying "Welcome to your world!". Click again and it
+# shrinks away. He turns to face you.
+
+const MODEL_PATH := "res://assets/Buddy.glb"
+const BUDDY_SHADER := preload("res://shaders/buddy_glass.gdshader")
+const BUBBLE_SHADER := preload("res://shaders/chat_bubble.gdshader")
+const LINES := ["Welcome to your world!"]
+const TALK_RANGE := 16.0        # how close you need to be to talk
+const AIM_RADIUS := 3.2         # how near the middle of the screen he must be
+
+var player: Node3D
+var sfx: Node
+
+var _model: Node3D
+var _parts: Array = []          # [node, rest position, bob height, speed, phase]
+var _bubble: Node3D
+var _bubble_label: Label3D
+var _bubble_tween: Tween
+var _talking := false
+var _hint: Label
+var _time := 0.0
+
+
+func _ready() -> void:
+	_build_model()
+	_build_bubble()
+	_build_hint()
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 1.9
+	capsule.height = 5.4
+	shape.shape = capsule
+	shape.position = Vector3(0, 2.7, 0)
+	body.add_child(shape)
+	add_child(body)
+
+
+func _build_model() -> void:
+	_model = Node3D.new()
+	add_child(_model)
+	if not ResourceLoader.exists(MODEL_PATH):
+		push_warning("Buddy model not imported yet (%s)." % MODEL_PATH)
+		return
+	var scene := (load(MODEL_PATH) as PackedScene).instantiate() as Node3D
+	_model.add_child(scene)
+	var material := ShaderMaterial.new()
+	material.shader = BUDDY_SHADER
+	# How each part bobs: (height, speed, phase).
+	var motion := {"Body": [0.12, 1.6, 0.0], "Head": [0.18, 1.6, 0.5], "HandL": [0.3, 2.1, 1.3], "HandR": [0.3, 2.1, 2.4]}
+	for node in scene.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		mesh.material_override = material
+		for key in motion:
+			if String(mesh.name).contains(key):
+				var m: Array = motion[key]
+				_parts.append([mesh, mesh.position, m[0], m[1], m[2]])
+
+
+static func soft_box(size: Vector3, exponent: float, cuts: int) -> ArrayMesh:
+	# A rounded "pillow" shape: a cube pushed out into a superellipsoid.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var faces := [[Vector3.RIGHT, Vector3.UP, Vector3.BACK], [Vector3.LEFT, Vector3.UP, Vector3.FORWARD],
+		[Vector3.UP, Vector3.BACK, Vector3.RIGHT], [Vector3.DOWN, Vector3.FORWARD, Vector3.RIGHT],
+		[Vector3.BACK, Vector3.UP, Vector3.LEFT], [Vector3.FORWARD, Vector3.UP, Vector3.RIGHT]]
+	var to_shape := func(c: Vector3) -> Vector3:
+		var d := c.normalized()
+		var p := Vector3(signf(d.x) * pow(absf(d.x), 2.0 / exponent), signf(d.y) * pow(absf(d.y), 2.0 / exponent), signf(d.z) * pow(absf(d.z), 2.0 / exponent))
+		return p * size * 0.5
+	for f in faces:
+		var n: Vector3 = f[0]
+		var u: Vector3 = f[1]
+		var v: Vector3 = f[2]
+		for j in cuts:
+			for i in cuts:
+				var corners := []
+				for c in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]:
+					var a: float = -1.0 + 2.0 * c[0] / cuts
+					var b: float = -1.0 + 2.0 * c[1] / cuts
+					corners.append(to_shape.call(n + v * a + u * b))
+				for tri in [[0, 1, 2], [0, 2, 3]]:
+					var a3: Vector3 = corners[tri[0]]
+					var b3: Vector3 = corners[tri[1]]
+					var c3: Vector3 = corners[tri[2]]
+					# Keep every triangle wound the same way (facing outwards).
+					if (b3 - a3).cross(c3 - a3).dot(a3 + b3 + c3) > 0.0:
+						st.add_vertex(a3)
+						st.add_vertex(c3)
+						st.add_vertex(b3)
+					else:
+						st.add_vertex(a3)
+						st.add_vertex(b3)
+						st.add_vertex(c3)
+	st.generate_normals()
+	st.index()
+	var mesh := st.commit()
+	return mesh
+
+
+func _build_bubble() -> void:
+	_bubble = Node3D.new()
+	_bubble.position = Vector3(0, 8.0, 0)
+	_bubble.visible = false
+	_bubble.scale = Vector3.ONE * 0.01
+	add_child(_bubble)
+	var material := ShaderMaterial.new()
+	material.shader = BUBBLE_SHADER
+	var body := MeshInstance3D.new()
+	body.mesh = soft_box(Vector3(10.4, 2.8, 1.3), 3.2, 10)
+	body.material_override = material
+	_bubble.add_child(body)
+	var tail := MeshInstance3D.new()
+	tail.mesh = soft_box(Vector3(0.9, 0.9, 0.7), 2.4, 6)
+	tail.material_override = material
+	tail.position = Vector3(-0.9, -1.35, 0)
+	tail.rotation = Vector3(0, 0, PI / 4)
+	_bubble.add_child(tail)
+	var tail_tip := MeshInstance3D.new()
+	tail_tip.mesh = soft_box(Vector3(0.45, 0.45, 0.5), 2.2, 5)
+	tail_tip.material_override = material
+	tail_tip.position = Vector3(-1.35, -1.95, 0)
+	_bubble.add_child(tail_tip)
+	_bubble_label = Label3D.new()
+	_bubble_label.font_size = 72
+	_bubble_label.pixel_size = 0.009
+	_bubble_label.modulate = Color(0.06, 0.28, 0.6)
+	_bubble_label.outline_size = 0
+	_bubble_label.position = Vector3(0, 0.05, 0.71)
+	_bubble_label.text = LINES[0]
+	_bubble.add_child(_bubble_label)
+
+
+func _build_hint() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 19
+	add_child(layer)
+	_hint = Label.new()
+	_hint.add_theme_font_size_override("font_size", 18)
+	_hint.add_theme_color_override("font_color", Color.WHITE)
+	_hint.add_theme_color_override("font_outline_color", Color(0.04, 0.2, 0.43, 0.85))
+	_hint.add_theme_constant_override("outline_size", 6)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.anchor_left = 0.5
+	_hint.anchor_right = 0.5
+	_hint.anchor_top = 1.0
+	_hint.anchor_bottom = 1.0
+	_hint.offset_left = -200
+	_hint.offset_right = 200
+	_hint.offset_top = -130
+	_hint.offset_bottom = -104
+	_hint.visible = false
+	layer.add_child(_hint)
+
+
+# Is the player close and looking at him?
+func _aimed_at() -> bool:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or player == null:
+		return false
+	var centre := global_position + Vector3(0, 3.0, 0)
+	if camera.global_position.distance_to(centre) > TALK_RANGE:
+		return false
+	var forward := -camera.global_transform.basis.z
+	var to_centre := centre - camera.global_position
+	var along := to_centre.dot(forward)
+	if along <= 0.0:
+		return false
+	return (to_centre - forward * along).length() < AIM_RADIUS
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			return
+		if _talking or _aimed_at():
+			toggle_talk()
+			get_viewport().set_input_as_handled()
+
+
+func toggle_talk() -> void:
+	_talking = not _talking
+	if _bubble_tween:
+		_bubble_tween.kill()
+	_bubble_tween = create_tween()
+	if _talking:
+		_bubble.visible = true
+		_bubble.scale = Vector3.ONE * 0.01
+		_bubble_tween.tween_property(_bubble, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if sfx:
+			sfx.click(1.25, -7.0)
+	else:
+		_bubble_tween.tween_property(_bubble, "scale", Vector3.ONE * 0.01, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_bubble_tween.tween_callback(func() -> void: _bubble.visible = _talking)
+		if sfx:
+			sfx.click(0.85, -9.0)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	# Every part bobs on its own.
+	for part in _parts:
+		var node: Node3D = part[0]
+		var rest: Vector3 = part[1]
+		node.position = rest + Vector3(0, sin(_time * part[3] + part[4]) * part[2], 0)
+	# Turn to face the player (his front is his +X; the hands are at his sides).
+	if player:
+		var to_player := player.global_position - global_position
+		to_player.y = 0
+		if to_player.length() > 0.5 and to_player.length() < 40.0:
+			var want := atan2(-to_player.z, to_player.x)
+			_model.rotation.y = lerp_angle(_model.rotation.y, want, minf(1.0, delta * 3.0))
+	# The bubble always faces the camera, and floats a little.
+	var camera := get_viewport().get_camera_3d()
+	if _bubble.visible and camera:
+		var look := camera.global_position - _bubble.global_position
+		_bubble.rotation.y = atan2(look.x, look.z)
+		_bubble.position.y = 8.0 + sin(_time * 1.8) * 0.12
+	# A hint when you can talk.
+	var near := _aimed_at()
+	_hint.visible = near or _talking
+	_hint.text = "click to close" if _talking else "click to talk"
+	# Walk away and the chat closes by itself.
+	if _talking and player and player.global_position.distance_to(global_position) > TALK_RANGE * 1.6:
+		toggle_talk()

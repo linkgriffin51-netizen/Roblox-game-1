@@ -15,6 +15,7 @@ A first-person game set on a frutiger aero blue platform in the sky, made with [
 | Crouch | C |
 | Hotbar | 1-6 or mouse wheel |
 | Inventory orb | Tab or B (Esc closes). Drag to spin; click an item to send it to the hotbar, or a hotbar item to put it away |
+| Talk | Look at the buddy and click (click again to close) |
 | Free the mouse | Esc |
 
 Fall off the platform and you wake up back on it.
@@ -23,6 +24,7 @@ Fall off the platform and you wake up back on it.
 - A vaporwave / slushwave soundtrack for the field and house (ElevenLabs), looping seamlessly; it fades in and out at the edge of the area.
 - A glossy Frutiger Aero glass house round the platform: rounded white walls, a band of glass between pillowy columns, aqua trim, an arched door (behind where you arrive), a glass dome with white ribs, a porch and two glowing lamps.
 - Y2K / Frutiger Aero furniture inside: a curved desk with a see-through iMac-style computer (its screen shows a live, animated Aero desktop), keyboard, mouse, clear speakers and a pod chair; a round glass dinner table with four pod chairs and a bowl of aqua orbs; a glass globe lamp hanging from the dome (it really lights the room); and a glass side table with a see-through CD player by the sofa.
+- A glossy blue buddy (in the style of the old messenger icon) standing by the water at the end of the bridge, with floating round hands; every part bobs. Look at him and click to talk: a soft white 3D speech bubble pops up ("Welcome to your world!"); click again to close it.
 - A moat round the house with simulated water (ported from the Roblox water engine): rolling waves, ripples that spread and bounce off the banks, a wake when you wade, splashes when you jump in, foam and depth colour. You can wade in (it slows you down) and walk out up the gentle banks.
 - A glossy arched bridge with glass side panels, aqua rails and glowing lamps, from the house's door across the moat.
 - A plain green field outside, with wide flat meadows, patches of rolling hills and a ring of big hills at the edge.

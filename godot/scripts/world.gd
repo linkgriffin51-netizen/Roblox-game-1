@@ -5,6 +5,8 @@ const Platform := preload("res://scripts/platform.gd")
 const House := preload("res://scripts/house.gd")
 const Field := preload("res://scripts/field.gd")
 const Moat := preload("res://scripts/moat.gd")
+const Buddy := preload("res://scripts/buddy.gd")
+const BUDDY_SPOT := Vector3(10.0, -0.35, -48.0)  # outside, by the water at the end of the bridge
 const Player := preload("res://scripts/player.gd")
 const Menu := preload("res://scripts/menu.gd")
 const UiSound := preload("res://scripts/ui_sound.gd")
@@ -15,6 +17,7 @@ const FALL_LIMIT := -70.0
 var _player: CharacterBody3D
 var _sfx: Node
 var _moat: Node3D
+var _buddy: Node3D
 
 
 func _ready() -> void:
@@ -23,6 +26,9 @@ func _ready() -> void:
 	add_child(House.new())
 	_moat = Moat.new()
 	add_child(_moat)
+	_buddy = Buddy.new()
+	_buddy.position = BUDDY_SPOT
+	add_child(_buddy)
 	add_child(Platform.new())
 	_player = Player.new()
 	add_child(_player)
@@ -30,8 +36,10 @@ func _ready() -> void:
 	# The player waits behind the start menu.
 	_player.set_active(false)
 	_moat.player = _player
+	_buddy.player = _player
 	_sfx = UiSound.new()
 	add_child(_sfx)
+	_buddy.sfx = _sfx
 	var menu := Menu.new()
 	menu.sfx = _sfx
 	add_child(menu)
