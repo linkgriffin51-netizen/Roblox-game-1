@@ -356,10 +356,10 @@ func set_open(open: bool) -> void:
 		visible = true
 		_scale = 0.75
 		_spin.y = 1.6  # a little welcome spin
-		_scale_tween.tween_property(self, "_scale", 1.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_scale_tween.tween_property(self, "_scale", 1.0, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	else:
 		_dragging = false
-		_scale_tween.tween_property(self, "_scale", 0.75, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_scale_tween.tween_property(self, "_scale", 0.75, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		_scale_tween.tween_callback(func() -> void: visible = _open)
 
 

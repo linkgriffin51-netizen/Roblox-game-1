@@ -55,6 +55,20 @@ func _ready() -> void:
 	_build_hint()
 	inventory.changed.connect(_refresh_orb)
 	_refresh_orb()
+	_warm_up()
+
+
+# Draw the orb and blur once, invisibly, so Godot compiles their shaders now
+# instead of stalling the first time you press Tab.
+func _warm_up() -> void:
+	_orb.modulate.a = 0.0
+	_orb.visible = true
+	_blur.visible = true
+	for i in 3:
+		await get_tree().process_frame
+	_orb.visible = false
+	_orb.modulate.a = 1.0
+	_blur.visible = false
 
 
 func _build_button() -> void:
@@ -115,15 +129,16 @@ func _input(event: InputEvent) -> void:
 
 func toggle() -> void:
 	_open = not _open
-	_orb.set_open(_open)
+	# Free (or take back) the mouse first, so it reacts at once.
 	if player and player.has_method("set_active"):
 		player.set_active(not _open)
+	_orb.set_open(_open)
 	var tween := create_tween()
 	if _open:
 		_blur.visible = true
-		tween.tween_property(_blur_material, "shader_parameter/amount", 1.0, 0.35)
+		tween.tween_property(_blur_material, "shader_parameter/amount", 1.0, 0.12)
 	else:
-		tween.tween_property(_blur_material, "shader_parameter/amount", 0.0, 0.25)
+		tween.tween_property(_blur_material, "shader_parameter/amount", 0.0, 0.1)
 		tween.tween_callback(func() -> void: _blur.visible = _open)
 
 
