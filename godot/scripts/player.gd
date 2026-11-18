@@ -23,10 +23,10 @@ const STEP_COUNT := 16
 const STEP_STRIDE := 7.5
 const SPRINT_STRIDE := 8.7
 const CROUCH_STRIDE := 5.0
-const STEP_VOLUME_DB := -9.0       # walking
-const SPRINT_VOLUME_DB := -6.0
-const CROUCH_VOLUME_DB := -17.0
-const LAND_VOLUME_DB := -4.0
+const STEP_VOLUME_DB := -15.0      # walking
+const SPRINT_VOLUME_DB := -11.0
+const CROUCH_VOLUME_DB := -23.0
+const LAND_VOLUME_DB := -10.0
 
 var crouched := false
 var _height := STAND_HEIGHT
