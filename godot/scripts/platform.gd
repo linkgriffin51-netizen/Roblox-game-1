@@ -18,9 +18,6 @@ const TOP_BLUE := Color8(70, 170, 235)
 const SIDE_BLUE := Color8(40, 125, 215)
 const FOAM_WHITE := Color8(245, 252, 255)
 
-const SOFA_PATH := "res://assets/Sofa.glb"
-const SOFA_WIDTH := 9.0     # how wide the sofa is, in studs
-const SOFA_MARGIN := 0.6    # gap between the sofa's back and the platform's edge
 
 
 static func smooth(t: float) -> float:
@@ -43,7 +40,6 @@ func _ready() -> void:
 	_build_collision()
 	_build_base()
 	_build_surface()
-	_build_sofa()
 
 
 # The flat floor you walk on (invisible).
@@ -142,54 +138,3 @@ func _build_surface() -> void:
 	instance.mesh = mesh
 	add_child(instance)
 
-
-# The water-texture sofa, against the far (+Z) edge, facing the middle.
-func _build_sofa() -> void:
-	if not ResourceLoader.exists(SOFA_PATH):
-		push_warning("Sofa model not imported yet (%s)." % SOFA_PATH)
-		return
-	var scene := load(SOFA_PATH) as PackedScene
-	if scene == null:
-		return
-	var sofa := scene.instantiate() as Node3D
-	sofa.name = "Sofa"
-	add_child(sofa)
-
-	var meshes: Array[MeshInstance3D] = []
-	_collect_meshes(sofa, meshes)
-	var low := Vector3(INF, INF, INF)
-	var high := Vector3(-INF, -INF, -INF)
-	for mesh in meshes:
-		var box := mesh.global_transform * mesh.get_aabb()
-		low = low.min(box.position)
-		high = high.max(box.end)
-	var width := maxf(high.x - low.x, high.z - low.z)
-	var factor := SOFA_WIDTH / width
-
-	# The model's front faces +Z, so turn it half way round to face the middle.
-	sofa.scale = Vector3.ONE * factor
-	sofa.rotation.y = PI
-	sofa.position = Vector3(
-		factor * (low.x + high.x) / 2.0,
-		-factor * low.y - 0.05,
-		HALF - SOFA_MARGIN + factor * low.z
-	)
-
-	# Solid, so you can't walk through it: a simple box around each piece.
-	var body := StaticBody3D.new()
-	body.name = "SofaCollision"
-	add_child(body)
-	for mesh in meshes:
-		var box := mesh.global_transform * mesh.get_aabb()
-		var shape := CollisionShape3D.new()
-		var box_shape := BoxShape3D.new()
-		box_shape.size = box.size
-		shape.shape = box_shape
-		shape.position = box.get_center()
-		body.add_child(shape)
-
-func _collect_meshes(node: Node, into: Array[MeshInstance3D]) -> void:
-	if node is MeshInstance3D:
-		into.append(node)
-	for child in node.get_children():
-		_collect_meshes(child, into)

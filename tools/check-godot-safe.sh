@@ -30,5 +30,19 @@ if grep -rEn 'create_local_rendering_device|RenderingDevice|\.glsl|\bcompute\b|s
   fail=1
 fi
 
+# 5. No image files in the project, and no .glb with embedded images (Godot turns those into
+#    texture imports, which is what crashed the user's editor). Ask the user before adding any.
+imgs=$(find godot -path godot/.godot -prune -o -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.tga' -o -iname '*.bmp' -o -iname '*.exr' -o -iname '*.hdr' -o -iname '*.svg' \) -print)
+if [ -n "$imgs" ]; then
+  echo "FAIL: image files in godot/ (ask the user, and make sure they import lossless):"; echo "$imgs"
+  fail=1
+fi
+for g in $(find godot -path godot/.godot -prune -o -type f -iname '*.glb' -print); do
+  if grep -aq '"images"' "$g"; then
+    echo "FAIL: $g has embedded textures"
+    fail=1
+  fi
+done
+
 [ $fail -eq 0 ] && echo "OK: Godot safety checks passed"
 exit $fail
