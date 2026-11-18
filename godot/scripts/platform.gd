@@ -71,7 +71,8 @@ func _build_base() -> void:
 	mesh.position = Vector3(0, -0.62 - 0.75, 0)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = SIDE_BLUE
-	material.roughness = 0.35
+	material.roughness = 1.0
+	material.metallic_specular = 0.0
 	mesh.material_override = material
 	add_child(mesh)
 
@@ -95,7 +96,7 @@ func _build_surface() -> void:
 			var hx := (depth_at(x + e, z) - depth_at(x - e, z)) / (2.0 * e) * -CARVE
 			var hz := (depth_at(x, z + e) - depth_at(x, z - e)) / (2.0 * e) * -CARVE
 			normals.append(Vector3(-hx, 1.0, -hz).normalized())
-			colors.append(TOP_BLUE.lerp(FOAM_WHITE, smooth(d * 1.15)))
+			colors.append(TOP_BLUE.lerp(FOAM_WHITE, smooth(d * 1.15)).srgb_to_linear())
 	for j in n:
 		for i in n:
 			var a := j * stride + i
@@ -118,7 +119,7 @@ func _build_surface() -> void:
 		vertices.append_array([pa, pb, Vector3(pa.x, -DROP, pa.z), Vector3(pb.x, -DROP, pb.z)])
 		for q in 4:
 			normals.append(e[4])
-			colors.append(SIDE_BLUE)
+			colors.append(SIDE_BLUE.srgb_to_linear())
 		# Both windings, so the wall shows from either side.
 		indices.append_array([base, base + 1, base + 3, base, base + 3, base + 2])
 		indices.append_array([base, base + 3, base + 1, base, base + 2, base + 3])
@@ -134,8 +135,10 @@ func _build_surface() -> void:
 
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.roughness = 0.3
+	material.vertex_color_is_srgb = false  # the colours above are already converted to linear
+	# Matte, so it keeps its blue from every angle (shiny glare washed it out to teal and white).
+	material.roughness = 1.0
+	material.metallic_specular = 0.0
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mesh.surface_set_material(0, material)
 
