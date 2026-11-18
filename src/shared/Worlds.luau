@@ -29,7 +29,7 @@ Worlds.List = {
 	{
 		Name = "Platform",
 		Title = "the platform",
-		Subtitle = "a little gray place in the sky",
+		Subtitle = "a little blue place in the sky",
 		Origin = Vector3.new(0, 0, 0),
 		Theme = {
 			ClockTime = 13,
