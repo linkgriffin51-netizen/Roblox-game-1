@@ -25,6 +25,7 @@ Fall off the platform and you wake up back on it.
 - A glass inventory orb in 3D (glass shaders, clownfish model) over a bokeh-blurred world, plus a glass hotbar.
 - Frutiger Aero interface sounds (a glass click used for every button, and a dreamy startup chime when the menu opens), made with ElevenLabs.
 - Footstep sounds (6 glassy clips from ElevenLabs, varied pitch; heavier when you land, quieter when crouched, quicker when sprinting).
+- A painted sky: your artwork wrapped round the whole sky without stretching, with the rest of the sky filled in the same style (the sun in it casts the shadows).
 - A water-look sofa on the platform's far edge (its look is a shader, with no image files).
 - Items and abilities: a fresh start (none yet).
 

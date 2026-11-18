@@ -33,6 +33,8 @@ fi
 # 5. No image files in the project, and no .glb with embedded images (Godot turns those into
 #    texture imports, which is what crashed the user's editor). Ask the user before adding any.
 imgs=$(find godot -path godot/.godot -prune -o -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.tga' -o -iname '*.bmp' -o -iname '*.exr' -o -iname '*.hdr' -o -iname '*.svg' \) -print)
+# Approved by the user: the painted sky panorama (JPEG, imported lossless).
+imgs=$(echo "$imgs" | grep -v '^godot/assets/sky/sky_panorama.jpg$')
 if [ -n "$imgs" ]; then
   echo "FAIL: image files in godot/ (ask the user, and make sure they import lossless):"; echo "$imgs"
   fail=1

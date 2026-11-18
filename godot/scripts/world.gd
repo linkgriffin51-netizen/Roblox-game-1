@@ -48,30 +48,50 @@ func _physics_process(_delta: float) -> void:
 		_respawn()
 
 
-func _add_environment() -> void:
-	# Soft, bright sky.
+# The painted sky (see assets/source/sky/): a 360 degree panorama made from the artwork,
+# with the rest of the sky filled in the same style.
+const SKY_PATH := "res://assets/sky/sky_panorama.jpg"
+const SKY_YAW_DEG := 0.0  # turns the painted sky round so the painting is straight ahead
+# Direction from the player to the sun painted in the sky (so shadows fall away from it).
+const SUN_DIRECTION := Vector3(0.613, 0.4916, 0.6185)
+
+
+func _make_sky() -> Sky:
+	var sky := Sky.new()
+	if ResourceLoader.exists(SKY_PATH):
+		var texture := load(SKY_PATH) as Texture2D
+		if texture != null:
+			var painted := PanoramaSkyMaterial.new()
+			painted.panorama = texture
+			sky.sky_material = painted
+			sky.radiance_size = Sky.RADIANCE_SIZE_32  # the sky only needs to be looked at, not to light things
+			return sky
+	# No painting found: a plain soft blue sky.
 	var sky_material := ProceduralSkyMaterial.new()
 	sky_material.sky_top_color = Color8(95, 160, 235)
 	sky_material.sky_horizon_color = Color8(200, 226, 250)
 	sky_material.ground_horizon_color = Color8(200, 226, 250)
 	sky_material.ground_bottom_color = Color8(150, 190, 235)
-	var sky := Sky.new()
 	sky.sky_material = sky_material
+	return sky
+
+
+func _add_environment() -> void:
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
-	environment.sky = sky
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.42
+	environment.sky = _make_sky()
+	environment.sky_rotation = Vector3(0, deg_to_rad(SKY_YAW_DEG), 0)
+	# Soft even light from every side (not taken from the painting, so the platform keeps its colour).
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.80, 0.88, 1.0)
+	environment.ambient_light_energy = 0.5
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.fog_enabled = true
-	environment.fog_light_color = Color8(200, 226, 250)
-	environment.fog_density = 0.0008
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = environment
 	add_child(world_environment)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50, 35, 0)
-	sun.light_energy = 0.45
+	sun.light_energy = 0.9  # the painted sun is lower than the old one, so a little stronger
 	sun.shadow_enabled = true
 	add_child(sun)
+	sun.look_at_from_position(Vector3.ZERO, -SUN_DIRECTION)
