@@ -78,7 +78,7 @@ Config.Sounds = {
 Config.Assets = {
 	InventoryOrbId = 136586208372378,
 	BubbleGunId = 96956888808298,
-	SofaId = nil :: number?, -- the water-texture sofa on the platform's far edge (fill in after uploading)
+	SofaId = 138950485671493, -- the water-texture sofa on the platform's far edge (fill in after uploading)
 	SofaWidth = 9, -- how wide it is in studs
 }
 
