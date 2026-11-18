@@ -5,3 +5,7 @@ godot/.godot/
 godot/*.translation
 # Export builds
 godot/build/
+
+# Godot makes these itself when it imports a file (they differ per machine)
+godot/**/*.import
+godot/assets/Sofa_SofaTexture.jpg

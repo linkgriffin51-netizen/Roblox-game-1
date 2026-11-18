@@ -175,10 +175,18 @@ func _build_sofa() -> void:
 		HALF - SOFA_MARGIN + factor * low.z
 	)
 
-	# Solid, so you can't walk through it.
+	# Solid, so you can't walk through it: a simple box around each piece.
+	var body := StaticBody3D.new()
+	body.name = "SofaCollision"
+	add_child(body)
 	for mesh in meshes:
-		mesh.create_convex_collision()
-
+		var box := mesh.global_transform * mesh.get_aabb()
+		var shape := CollisionShape3D.new()
+		var box_shape := BoxShape3D.new()
+		box_shape.size = box.size
+		shape.shape = box_shape
+		shape.position = box.get_center()
+		body.add_child(shape)
 
 func _collect_meshes(node: Node, into: Array[MeshInstance3D]) -> void:
 	if node is MeshInstance3D:
