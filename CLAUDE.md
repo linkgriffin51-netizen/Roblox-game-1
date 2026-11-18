@@ -7,6 +7,9 @@ kept in git history (last commit that has it: `0b0da25`).
 - Claude writes code and pushes to GitHub; the user runs `git pull` in `~/Desktop/water-dreams` and
   presses play in Godot (it reloads changed files when the window regains focus).
 - If `git pull` complains about untracked `.uid` / `.import` files, delete them with `git clean -fd godot` and pull again.
+- The user's Mac (2014 MacBook Pro, Intel Iris, macOS 11.7, Godot 4.7.2) CRASHES when Godot uses Vulkan/Metal
+  (`MTLHeapDescriptor ... Placement heap type is not supported`). Always open the editor with OpenGL:
+  double-click `open-godot.command` (runs Godot with `--rendering-driver opengl3 --rendering-method gl_compatibility`).
 - Mouse and keyboard only (mobile was dropped).
 
 ## 3D models and sounds
