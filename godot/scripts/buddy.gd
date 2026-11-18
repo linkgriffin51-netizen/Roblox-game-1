@@ -10,6 +10,10 @@ const BUBBLE_SHADER := preload("res://shaders/chat_bubble.gdshader")
 const LINES := ["Welcome to your world!"]
 const TALK_RANGE := 16.0        # how close you need to be to talk
 const AIM_RADIUS := 3.2         # how near the middle of the screen he must be
+const TYPE_SPEED := 18.0        # letters per second when he speaks
+const OPEN_SOUND := "res://assets/sfx/bubble_open.ogg"
+const CLOSE_SOUND := "res://assets/sfx/bubble_close.ogg"
+const TYPE_SOUND := "res://assets/sfx/bubble_type.ogg"
 
 var player: Node3D
 var sfx: Node
@@ -22,12 +26,18 @@ var _bubble_tween: Tween
 var _talking := false
 var _hint: Label
 var _time := 0.0
+var _line := ""
+var _shown := 0.0               # how many letters are showing
+var _sounds := {}
+var _audio: Array[AudioStreamPlayer] = []
+var _next_audio := 0
 
 
 func _ready() -> void:
 	_build_model()
 	_build_bubble()
 	_build_hint()
+	_load_sounds()
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -130,7 +140,9 @@ func _build_bubble() -> void:
 	_bubble_label.modulate = Color(0.06, 0.28, 0.6)
 	_bubble_label.outline_size = 0
 	_bubble_label.position = Vector3(0, 0.05, 0.71)
-	_bubble_label.text = LINES[0]
+	# Typed out from the left, so the letters don't jump about as they appear.
+	_bubble_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_bubble_label.text = ""
 	_bubble.add_child(_bubble_label)
 
 
@@ -181,6 +193,38 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+func _load_sounds() -> void:
+	for key in [OPEN_SOUND, CLOSE_SOUND, TYPE_SOUND]:
+		if ResourceLoader.exists(key):
+			_sounds[key] = load(key)
+	# A few players, so quick typing blips overlap instead of cutting off.
+	for i in 4:
+		var player_node := AudioStreamPlayer.new()
+		add_child(player_node)
+		_audio.append(player_node)
+
+
+func _play(key: String, volume_db: float, pitch: float) -> bool:
+	if not _sounds.has(key):
+		return false
+	var p := _audio[_next_audio]
+	_next_audio = (_next_audio + 1) % _audio.size()
+	p.stream = _sounds[key]
+	p.volume_db = volume_db
+	p.pitch_scale = pitch
+	p.play()
+	return true
+
+
+func _start_line(text: String) -> void:
+	_line = text
+	_shown = 0.0
+	_bubble_label.text = ""
+	var font: Font = _bubble_label.font if _bubble_label.font else ThemeDB.fallback_font
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _bubble_label.font_size).x * _bubble_label.pixel_size
+	_bubble_label.position.x = -width / 2.0
+
+
 func toggle_talk() -> void:
 	_talking = not _talking
 	if _bubble_tween:
@@ -189,18 +233,36 @@ func toggle_talk() -> void:
 	if _talking:
 		_bubble.visible = true
 		_bubble.scale = Vector3.ONE * 0.01
+		_start_line(LINES[0])
+		_shown = -0.35 * TYPE_SPEED  # wait for the bubble to open before typing
 		_bubble_tween.tween_property(_bubble, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		if sfx:
+		if not _play(OPEN_SOUND, -6.0, 1.0) and sfx:
 			sfx.click(1.25, -7.0)
 	else:
 		_bubble_tween.tween_property(_bubble, "scale", Vector3.ONE * 0.01, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		_bubble_tween.tween_callback(func() -> void: _bubble.visible = _talking)
-		if sfx:
+		if not _play(CLOSE_SOUND, -6.0, 1.0) and sfx:
 			sfx.click(0.85, -9.0)
+
+
+func _type(delta: float) -> void:
+	if not _talking or _bubble_label.text.length() >= _line.length():
+		return
+	var before := int(maxf(_shown, 0.0))
+	_shown += delta * TYPE_SPEED
+	var now := clampi(int(maxf(_shown, 0.0)), 0, _line.length())
+	if now > before:
+		_bubble_label.text = _line.substr(0, now)
+		var letter := _line[now - 1]
+		if letter != " ":
+			# A tiny bubble for each letter, each a slightly different pitch.
+			if not _play(TYPE_SOUND, -12.0, randf_range(0.9, 1.25)) and sfx:
+				sfx.click(randf_range(1.5, 1.9), -20.0)
 
 
 func _process(delta: float) -> void:
 	_time += delta
+	_type(delta)
 	# Every part bobs on its own.
 	for part in _parts:
 		var node: Node3D = part[0]

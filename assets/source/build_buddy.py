@@ -66,7 +66,7 @@ body.append((0.0, 3.3 - 1.65))
 lathe("Buddy_Body", body, (0, 0, 1.65))
 lathe("Buddy_Head", sphere_profile(1.2), (0, 0, 4.25))
 for side, name in ((1, "Buddy_HandL"), (-1, "Buddy_HandR")):
-    lathe(name, sphere_profile(0.52, 18), (0, side * 2.6, 1.8), segments=32)
+    lathe(name, sphere_profile(0.78, 20), (0, side * 2.95, 1.85), segments=36)
 
 bpy.ops.object.select_all(action='DESELECT')
 for o in bpy.context.scene.objects:
