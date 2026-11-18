@@ -8,6 +8,9 @@ local Config = require(ReplicatedStorage.Shared.Config)
 
 local AssetLoader = {}
 
+-- The most recent loading problem, in words (shown on screen for the sofa).
+AssetLoader.lastError = nil :: string?
+
 -- Returns the model inside an asset (the thing you uploaded), or nil.
 local function load(id: number, label: string): Instance?
 	local ok, container = pcall(function()
@@ -15,6 +18,7 @@ local function load(id: number, label: string): Instance?
 	end)
 	if not ok or typeof(container) ~= "Instance" then
 		warn("[Assets] Couldn't load " .. label .. " (asset " .. tostring(id) .. "): " .. tostring(container))
+		AssetLoader.lastError = tostring(container)
 		return nil
 	end
 	local model = container:FindFirstChildWhichIsA("Model") or container:FindFirstChildWhichIsA("Folder")

@@ -254,9 +254,14 @@ return function(Kit, Worlds, parent: Instance, _terrain: Terrain?)
 
 	-- The sofa loads from its Toolbox ID in the background (once an ID is set).
 	task.spawn(function()
-		print("[Sofa] loading asset " .. tostring(Config.Assets.SofaId) .. "...")
+		local function status(text: string)
+			print("[Sofa] " .. text)
+			ReplicatedStorage:SetAttribute("SofaStatus", text)
+		end
+		status("loading asset " .. tostring(Config.Assets.SofaId) .. "...")
 		local sofa = AssetLoader.sofa()
 		if not sofa then
+			status("did not load: " .. tostring(AssetLoader.lastError or "the asset has nothing usable inside"))
 			warn("[Sofa] the asset didn't load (see the [Assets] message above), so there is no sofa")
 			return
 		end
@@ -272,7 +277,10 @@ return function(Kit, Worlds, parent: Instance, _terrain: Terrain?)
 		local ok, err = pcall(placeSofa, sofa, folder, O)
 		if not ok then
 			warn("[Sofa] couldn't place it: " .. tostring(err))
+			status("couldn't place it: " .. tostring(err))
 			sofa:Destroy()
+		else
+			status("placed OK")
 		end
 	end)
 
