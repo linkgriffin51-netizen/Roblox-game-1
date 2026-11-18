@@ -3,6 +3,8 @@ extends Node3D
 
 const Platform := preload("res://scripts/platform.gd")
 const Player := preload("res://scripts/player.gd")
+const Menu := preload("res://scripts/menu.gd")
+const Hotbar := preload("res://scripts/hotbar.gd")
 const FALL_LIMIT := -70.0
 
 var _player: CharacterBody3D
@@ -14,6 +16,16 @@ func _ready() -> void:
 	_player = Player.new()
 	add_child(_player)
 	_respawn()
+	# The player waits behind the start menu.
+	_player.set_active(false)
+	var menu := Menu.new()
+	add_child(menu)
+	menu.finished.connect(_on_menu_finished)
+
+
+func _on_menu_finished() -> void:
+	_player.set_active(true)
+	add_child(Hotbar.new())
 
 
 func _respawn() -> void:

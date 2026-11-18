@@ -51,7 +51,12 @@ func _ready() -> void:
 	_camera.make_current()
 
 	floor_snap_length = 0.5
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+# Switched off while the start menu is up, on when the game begins.
+func set_active(active: bool) -> void:
+	process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if active else Input.MOUSE_MODE_VISIBLE
 
 
 func _add_inputs() -> void:
