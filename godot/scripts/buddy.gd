@@ -168,29 +168,29 @@ func _build_hint() -> void:
 	layer.add_child(_hint)
 
 
-# Is the player close and looking at him?
-func _aimed_at() -> bool:
+# Is the player close enough to talk to him?
+func _near_player() -> bool:
+	return player != null and player.global_position.distance_to(global_position) <= TALK_RANGE
+
+
+# A click on the screen: if it lands on him (and you're close), start or end the chat.
+# (Clicking anywhere ends a chat that's open.)
+func on_click(screen_position: Vector2) -> void:
+	if _talking:
+		toggle_talk()
+		return
 	var camera := get_viewport().get_camera_3d()
-	if camera == null or player == null:
-		return false
-	var centre := global_position + Vector3(0, 3.0, 0)
-	if camera.global_position.distance_to(centre) > TALK_RANGE:
-		return false
-	var forward := -camera.global_transform.basis.z
-	var to_centre := centre - camera.global_position
-	var along := to_centre.dot(forward)
-	if along <= 0.0:
-		return false
-	return (to_centre - forward * along).length() < AIM_RADIUS
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-			return
-		if _talking or _aimed_at():
+	if camera == null or not _near_player():
+		return
+	var origin := camera.project_ray_origin(screen_position)
+	var direction := camera.project_ray_normal(screen_position)
+	# He is about a 3-stud-wide figure standing on the ground.
+	for height in [1.6, 3.0, 4.6]:
+		var centre := global_position + Vector3(0, height, 0)
+		var along := (centre - origin).dot(direction)
+		if along > 0.0 and (centre - (origin + direction * along)).length() < 2.2:
 			toggle_talk()
-			get_viewport().set_input_as_handled()
+			return
 
 
 func _load_sounds() -> void:
@@ -282,9 +282,9 @@ func _process(delta: float) -> void:
 		_bubble.rotation.y = atan2(look.x, look.z)
 		_bubble.position.y = 8.0 + sin(_time * 1.8) * 0.12
 	# A hint when you can talk.
-	var near := _aimed_at()
+	var near := _near_player()
 	_hint.visible = near or _talking
-	_hint.text = "click to close" if _talking else "click to talk"
+	_hint.text = "click him to close" if _talking else "click him to talk"
 	# Walk away and the chat closes by itself.
 	if _talking and player and player.global_position.distance_to(global_position) > TALK_RANGE * 1.6:
 		toggle_talk()

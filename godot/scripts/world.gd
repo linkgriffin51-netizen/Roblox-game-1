@@ -37,6 +37,7 @@ func _ready() -> void:
 	_player.set_active(false)
 	_moat.player = _player
 	_buddy.player = _player
+	_player.clicked.connect(_buddy.on_click)
 	_sfx = UiSound.new()
 	add_child(_sfx)
 	_buddy.sfx = _sfx
@@ -59,9 +60,9 @@ func _on_menu_finished() -> void:
 
 
 func _respawn() -> void:
-	# Arrive in the middle, looking toward +Z (like the Roblox version).
+	# Arrive in the middle, the camera looking toward +Z (like the Roblox version).
 	_player.global_position = Vector3(0, 0.5, 0)
-	_player.rotation = Vector3(0, PI, 0)
+	_player.face(PI)
 	_player.velocity = Vector3.ZERO
 
 

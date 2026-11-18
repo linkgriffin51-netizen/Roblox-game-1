@@ -1,7 +1,12 @@
 extends CharacterBody3D
-# First person, mouse and keyboard. 1 unit = 1 stud (about 28 cm), so the numbers
-# match the Roblox version.
-#   WASD move, mouse look, Space jump, Shift sprint, C crouch, Esc frees the mouse.
+# Third person, mouse and keyboard. 1 unit = 1 stud (about 28 cm).
+#   WASD move (the way the camera faces), Space jump, Shift sprint, C crouch,
+#   hold the left mouse button and drag to swing the camera round the character.
+# The player is the glossy buddy, in gray. His round hands sway side to side and he
+# hops up and down as he walks. A quick click (no drag) is passed on as `clicked`,
+# so you can click things like the buddy to talk to them.
+
+signal clicked(screen_position: Vector2)
 
 const WALK_SPEED := 16.0
 const SPRINT_SPEED := 26.0
@@ -21,12 +26,22 @@ const JUMP_VOLUME_DB := -9.0
 const STAND_HEIGHT := 5.0
 const CROUCH_HEIGHT := 3.8
 const RADIUS := 1.0
-const EYE_BELOW_TOP := 0.5  # eyes sit this far below the top of the head
-const MOUSE_SENSITIVITY := 0.0025
-const FIELD_OF_VIEW := 80.0
-const BOB_HEIGHT := 0.35
-const BOB_SWAY := 0.08
-const BOB_FREQUENCY := 0.4
+const MOUSE_SENSITIVITY := 0.005
+const FIELD_OF_VIEW := 70.0
+const CAMERA_DISTANCE := 12.0    # how far behind the character the camera sits
+const CAMERA_FOCUS := 4.0        # the camera looks at this height above his feet
+const PITCH_MIN := deg_to_rad(-8.0)    # lowest the camera can go (just under looking level)
+const PITCH_MAX := deg_to_rad(75.0)    # highest (looking nearly straight down)
+const CLICK_DRAG_LIMIT := 6.0    # a press that moves less than this many pixels is a click
+
+# The character.
+const MODEL_PATH := "res://assets/Buddy.glb"
+const BUDDY_SHADER := preload("res://shaders/buddy_glass.gdshader")
+const MODEL_SCALE := 0.8
+const HOP_HEIGHT := 0.55
+const HOP_RATE := 0.5            # hops per stud walked
+const HAND_SWAY := 0.55          # how far his hands sway side to side
+const LEAN := deg_to_rad(5.0)    # his body leans side to side with each hop
 
 # Footsteps: one step every so many studs walked (walk / sprint / crouch).
 const STEP_COUNT := 32  # most clips to look for (it loads however many exist)
@@ -41,14 +56,21 @@ const LAND_VOLUME_DB := -10.0
 var crouched := false
 var water_depth := 0.0  # how deep in water your feet are (set by the moat)
 var _height := STAND_HEIGHT
-var _pitch := 0.0
-var _bob_phase := 0.0
-var _bob_amount := 0.0
+
+var _yaw := PI           # which way the camera looks (PI = toward +Z, like the old start)
+var _pitch := deg_to_rad(18.0)
+var _pressing := false   # left mouse button held
+var _dragged := 0.0      # how far the mouse has moved since the press
+var _hop_phase := 0.0
+var _walk_amount := 0.0
+var _time := 0.0
+var _facing := 0.0
 
 var _shape: CollisionShape3D
 var _capsule: CapsuleShape3D
-var _head: Node3D
 var _camera: Camera3D
+var _model: Node3D
+var _parts: Array = []   # [node, rest position, idle bob height, speed, phase, kind]
 
 var _steps: Array[AudioStream] = []
 var _step_players: Array[AudioStreamPlayer] = []
@@ -73,18 +95,18 @@ func _ready() -> void:
 	_shape.position.y = STAND_HEIGHT / 2.0
 	add_child(_shape)
 
-	_head = Node3D.new()
-	_head.position.y = STAND_HEIGHT - EYE_BELOW_TOP
-	add_child(_head)
 	_camera = Camera3D.new()
 	_camera.fov = FIELD_OF_VIEW
-	_camera.near = 0.1
+	_camera.near = 0.2
 	_camera.far = 4000.0
-	_head.add_child(_camera)
+	_camera.top_level = true   # it hangs round the character, not inside his body
+	add_child(_camera)
 	_camera.make_current()
+	_build_model()
 
 	floor_snap_length = 0.5
 	_load_footsteps()
+	_place_camera()
 
 
 # Wading slows you down, and your footsteps go quiet.
@@ -95,7 +117,16 @@ func set_water_depth(depth: float) -> void:
 # Switched off while the start menu is up, on when the game begins.
 func set_active(active: bool) -> void:
 	process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if active else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_pressing = false
+
+
+# Point the camera (and the character) a given way, in radians.
+func face(yaw: float) -> void:
+	_yaw = yaw
+	# He faces the way the camera looks.
+	_facing = atan2(-(-cos(yaw)), -sin(yaw))
+	_place_camera()
 
 
 func _add_inputs() -> void:
@@ -112,14 +143,18 @@ func _add_inputs() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
-		_pitch = clampf(_pitch - event.relative.y * MOUSE_SENSITIVITY, deg_to_rad(-89), deg_to_rad(89))
-		_head.rotation.x = _pitch
-	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_pressing = true
+			_dragged = 0.0
+		elif _pressing:
+			_pressing = false
+			if _dragged < CLICK_DRAG_LIMIT:
+				clicked.emit(event.position)
+	elif event is InputEventMouseMotion and _pressing:
+		_dragged += event.relative.length()
+		_yaw -= event.relative.x * MOUSE_SENSITIVITY
+		_pitch = clampf(_pitch + event.relative.y * MOUSE_SENSITIVITY, PITCH_MIN, PITCH_MAX)
 	elif event.is_action_pressed("crouch"):
 		crouched = not crouched
 
@@ -141,7 +176,7 @@ func _physics_process(delta: float) -> void:
 	speed *= lerpf(1.0, 0.5, clampf(water_depth / 2.5, 0.0, 1.0))
 
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	var direction := (global_transform.basis * Vector3(input.x, 0, input.y)).normalized()
+	var direction := (Basis(Vector3.UP, _yaw) * Vector3(input.x, 0, input.y)).normalized()
 	var accel := 12.0 if is_on_floor() else 3.0
 	var horizontal := Vector3(velocity.x, 0, velocity.z).lerp(direction * speed, minf(1.0, accel * delta))
 	velocity.x = horizontal.x
@@ -170,7 +205,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_update_footsteps(delta, speed, input.length() > 0.1)
 
-	_update_camera(delta, input.length() > 0.1 and is_on_floor())
+	_update_character(delta, input.length() > 0.1, direction)
+	_place_camera()
 
 
 func _blocked_above(target_height: float) -> bool:
@@ -179,19 +215,88 @@ func _blocked_above(target_height: float) -> bool:
 	probe.radius = RADIUS * 0.9
 	probe.height = target_height - 0.2
 	query.shape = probe
-	query.transform = Transform3D(global_transform.basis, global_position + Vector3(0, target_height / 2.0 + 0.1, 0))
+	query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3(0, target_height / 2.0 + 0.1, 0))
 	query.exclude = [get_rid()]
 	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
-# Head height follows the crouch, with a little bob and sway when walking.
-func _update_camera(delta: float, walking: bool) -> void:
-	var speed := Vector3(velocity.x, 0, velocity.z).length()
-	_bob_amount += ((1.0 if walking else 0.0) - _bob_amount) * minf(1.0, delta * 8.0)
-	_bob_phase = fmod(_bob_phase + delta * speed * BOB_FREQUENCY, TAU)
-	var dip := (absf(sin(_bob_phase)) - 0.5) * BOB_HEIGHT * _bob_amount
-	var side := cos(_bob_phase) * BOB_SWAY * _bob_amount
-	_head.position = Vector3(side, _height - EYE_BELOW_TOP + dip, 0)
+# ---------------------------------------------------------------------------
+# The character and the camera
+# ---------------------------------------------------------------------------
+func _build_model() -> void:
+	_model = Node3D.new()
+	_model.scale = Vector3.ONE * MODEL_SCALE
+	add_child(_model)
+	if not ResourceLoader.exists(MODEL_PATH):
+		push_warning("Buddy model not imported yet (%s)." % MODEL_PATH)
+		return
+	var scene := (load(MODEL_PATH) as PackedScene).instantiate() as Node3D
+	_model.add_child(scene)
+	# Gray glossy glass (the buddy by the water is blue).
+	var gray := ShaderMaterial.new()
+	gray.shader = BUDDY_SHADER
+	gray.set_shader_parameter("core_color", Color(0.66, 0.69, 0.74))
+	gray.set_shader_parameter("edge_color", Color(0.16, 0.17, 0.22))
+	# [idle bob height, idle speed, phase, kind]
+	var motion := {"Body": [0.1, 1.6, 0.0, "body"], "Head": [0.14, 1.6, 0.5, "head"], "HandL": [0.22, 2.1, 1.3, "hand"], "HandR": [0.22, 2.1, 2.4, "hand"]}
+	for node in scene.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		mesh.material_override = gray
+		for key in motion:
+			if String(mesh.name).contains(key):
+				var m: Array = motion[key]
+				_parts.append([mesh, mesh.position, m[0], m[1], m[2], m[3], 1.0 if key == "HandL" else -1.0])
+
+
+# Turn him toward where he's going, hop and sway while he walks, bob when he stands.
+func _update_character(delta: float, moving: bool, direction: Vector3) -> void:
+	_time += delta
+	var flat_speed := Vector3(velocity.x, 0, velocity.z).length()
+	var walking := moving and is_on_floor() and flat_speed > 2.0
+	_walk_amount = move_toward(_walk_amount, 1.0 if walking else 0.0, delta * 7.0)
+	if walking:
+		_hop_phase = fmod(_hop_phase + delta * flat_speed * HOP_RATE * PI, TAU * 4.0)
+	if direction.length() > 0.1:
+		var want := atan2(-direction.z, direction.x)   # his front is his +X
+		_facing = lerp_angle(_facing, want, minf(1.0, delta * 12.0))
+	_model.rotation.y = _facing
+
+	# He hops up and down, squashing a little when he lands, and leans side to side.
+	var hop := absf(sin(_hop_phase)) * HOP_HEIGHT * _walk_amount
+	var crouch_squash := clampf(_height / STAND_HEIGHT, 0.6, 1.0)
+	_model.position.y = hop
+	_model.scale = Vector3(MODEL_SCALE * (1.0 + 0.04 * (1.0 - crouch_squash)), MODEL_SCALE * crouch_squash * (1.0 + 0.05 * (hop / HOP_HEIGHT) * _walk_amount), MODEL_SCALE)
+	_model.rotation.x = sin(_hop_phase) * LEAN * _walk_amount   # a sway side to side
+
+	for part in _parts:
+		var node: Node3D = part[0]
+		var rest: Vector3 = part[1]
+		var idle: float = sin(_time * float(part[3]) + float(part[4])) * float(part[2]) * (1.0 - _walk_amount)
+		var offset := Vector3(0, idle, 0)
+		if part[5] == "hand":
+			# While he walks his round hands swing side to side, out of step with his body.
+			var side: float = part[6]
+			offset += Vector3(0, absf(sin(_hop_phase + 0.7)) * 0.25, side * sin(_hop_phase + 1.2) * HAND_SWAY) * _walk_amount
+		elif part[5] == "head":
+			offset += Vector3(0, absf(sin(_hop_phase - 0.5)) * 0.12, 0) * _walk_amount
+		node.position = rest + offset
+
+
+# The camera hangs behind the character and swings round him as you drag.
+func _place_camera() -> void:
+	if _camera == null:
+		return
+	var focus := global_position + Vector3(0, CAMERA_FOCUS * clampf(_height / STAND_HEIGHT, 0.8, 1.0), 0)
+	var offset := Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, -_pitch) * Vector3(0, 0, CAMERA_DISTANCE)
+	var wanted := focus + offset
+	# Don't let walls or hills get between you and him: pull in if something is in the way.
+	var query := PhysicsRayQueryParameters3D.create(focus, wanted)
+	query.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		wanted = hit.position + (focus - wanted).normalized() * 0.6
+	_camera.global_position = wanted
+	_camera.look_at(focus)
 
 
 # ---------------------------------------------------------------------------
