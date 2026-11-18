@@ -10,7 +10,7 @@ A first-person game set on a frutiger aero blue platform in the sky, made with [
 | Action | Keys |
 | --- | --- |
 | Move / look | W A S D / mouse |
-| Jump | Space |
+| Jump | Space: tap for a small hop, hold for a bigger one (up to about 8 studs) |
 | Sprint | Hold Shift |
 | Crouch | C |
 | Hotbar | 1-6 or mouse wheel |

@@ -6,8 +6,18 @@ extends CharacterBody3D
 const WALK_SPEED := 16.0
 const SPRINT_SPEED := 26.0
 const CROUCH_SPEED := 8.0
-const JUMP_SPEED := 50.0
-const GRAVITY := 196.2
+
+# Jumping: tap Space for a small hop, hold it for a bigger one, up to a limit.
+# (Roblox gravity is 196 studs/s^2.) Holding makes gravity gentler while you rise;
+# letting go (or reaching the top) switches to firmer gravity, so the jump height is
+# capped by JUMP_SPEED and HOLD_GRAVITY: 42^2 / (2 * 108) = about 8 studs at most.
+const JUMP_SPEED := 42.0
+const HOLD_GRAVITY := 108.0   # rising while Space is held
+const CUT_GRAVITY := 314.0    # rising after Space is let go (a small hop)
+const FALL_GRAVITY := 235.0   # coming down
+const COYOTE_TIME := 0.08     # you can still jump this long after walking off an edge
+const JUMP_BUFFER := 0.10     # a press just before landing still counts
+const JUMP_VOLUME_DB := -9.0
 const STAND_HEIGHT := 5.0
 const CROUCH_HEIGHT := 3.8
 const RADIUS := 1.0
@@ -45,6 +55,10 @@ var _next_player := 0
 var _last_step := -1
 var _step_distance := 0.0
 var _was_on_floor := true
+var _coyote := 0.0
+var _jump_buffer := 0.0
+var _jump_sound: AudioStream
+var _jump_player: AudioStreamPlayer
 var _fall_speed := 0.0
 
 
@@ -126,12 +140,25 @@ func _physics_process(delta: float) -> void:
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
 
-	if is_on_floor():
-		velocity.y = maxf(velocity.y, 0.0)
-		if Input.is_action_just_pressed("jump") and not crouched:
-			velocity.y = JUMP_SPEED
+	var on_floor := is_on_floor()
+	_coyote = COYOTE_TIME if on_floor else _coyote - delta
+	if Input.is_action_just_pressed("jump"):
+		_jump_buffer = JUMP_BUFFER
 	else:
-		velocity.y -= GRAVITY * delta
+		_jump_buffer -= delta
+	if on_floor:
+		velocity.y = maxf(velocity.y, 0.0)
+	if _jump_buffer > 0.0 and _coyote > 0.0 and not crouched:
+		velocity.y = JUMP_SPEED
+		_jump_buffer = 0.0
+		_coyote = 0.0
+		_play_jump()
+	# Gravity: gentle while you hold Space on the way up, firm once you let go.
+	if not on_floor or velocity.y > 0.0:
+		var gravity := FALL_GRAVITY
+		if velocity.y > 0.0:
+			gravity = HOLD_GRAVITY if Input.is_action_pressed("jump") else CUT_GRAVITY
+		velocity.y -= gravity * delta
 	_fall_speed = -velocity.y
 	move_and_slide()
 	_update_footsteps(delta, speed, input.length() > 0.1)
@@ -169,11 +196,24 @@ func _load_footsteps() -> void:
 		if not ResourceLoader.exists(path):
 			break
 		_steps.append(load(path))
+	if ResourceLoader.exists("res://assets/sfx/jump.ogg"):
+		_jump_sound = load("res://assets/sfx/jump.ogg")
+	_jump_player = AudioStreamPlayer.new()
+	add_child(_jump_player)
 	# Two players, taking turns, so quick steps never cut each other off.
 	for i in 2:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
 		_step_players.append(player)
+
+
+func _play_jump() -> void:
+	if _jump_sound == null:
+		return
+	_jump_player.stream = _jump_sound
+	_jump_player.volume_db = JUMP_VOLUME_DB
+	_jump_player.pitch_scale = randf_range(0.97, 1.05)
+	_jump_player.play()
 
 
 func _play_step(volume_db: float, pitch: float) -> void:
