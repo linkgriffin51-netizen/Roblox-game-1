@@ -40,8 +40,8 @@ local function effect(className: string, name: string): any
 end
 local colorCorrection = effect("ColorCorrectionEffect", "DreamColor")
 local bloom = effect("BloomEffect", "DreamBloom")
-bloom.Size = 30
-bloom.Threshold = 0.9
+bloom.Size = 18
+bloom.Threshold = 1.6 -- only really bright things glow
 -- Roblox's Atmosphere overrides fog settings, so remove any that came with the place.
 for _, child in Lighting:GetChildren() do
 	if child:IsA("Atmosphere") then
