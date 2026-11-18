@@ -20,6 +20,8 @@ A first-person game set on a frutiger aero blue platform in the sky, made with [
 Fall off the platform and you wake up back on it.
 
 ## What's in it
+- A glossy Frutiger Aero glass house round the platform: rounded white walls, a band of glass between pillowy columns, aqua trim, an arched door (behind where you arrive), a glass dome with white ribs, a porch and two glowing lamps.
+- A plain green field outside, with wide flat meadows, patches of rolling hills and a ring of big hills at the edge.
 - A 30 x 30 platform with wavy channels carved into one smooth mesh (you walk on a flat invisible floor over it).
 - A retro-desktop start menu and 5-second loading screen with a spinning Earth.
 - A glass inventory orb in 3D (glass shaders, clownfish model) over a bokeh-blurred world, plus a glass hotbar.

@@ -1,7 +1,9 @@
 extends Node3D
-# The whole scene: sky, light, the platform and the player.
+# The whole scene: sky, light, the field, the glass house round the platform, and the player.
 
 const Platform := preload("res://scripts/platform.gd")
+const House := preload("res://scripts/house.gd")
+const Field := preload("res://scripts/field.gd")
 const Player := preload("res://scripts/player.gd")
 const Menu := preload("res://scripts/menu.gd")
 const UiSound := preload("res://scripts/ui_sound.gd")
@@ -14,6 +16,8 @@ var _sfx: Node
 
 func _ready() -> void:
 	_add_environment()
+	add_child(Field.new())
+	add_child(House.new())
 	add_child(Platform.new())
 	_player = Player.new()
 	add_child(_player)

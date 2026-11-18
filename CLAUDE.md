@@ -23,8 +23,9 @@ A Godot 4.4 binary can be downloaded and run headless/with xvfb in the cloud ses
 (use `--import` first). Screenshots from `root.get_texture().get_image()` work.
 
 ## Project layout
-- `godot/scripts/`: `world.gd` (scene, sky, flow), `platform.gd`, `player.gd`, `menu.gd`, `inventory*.gd`, `orb_view.gd`, `hotbar.gd`, `glass.gd`.
-- `godot/shaders/`: glass panel, orb glass, bokeh blur.
+- `godot/scripts/`: `world.gd` (scene, sky, flow), `field.gd` (green hills + height-map collision), `house.gd` (loads `assets/House.glb`, materials by name prefix White_/Aqua_/Glass_/Lamp_/Floor_, wall collision; door faces -Z), `platform.gd`, `player.gd`, `menu.gd`, `inventory*.gd`, `orb_view.gd`, `hotbar.gd`, `glass.gd`.
+- `godot/shaders/`: glass panel, orb glass, house glass, water fabric (sofa), bokeh blur.
+- House model source: `assets/source/build_house.py` (Blender bpy; squircle walls, numbers must match `house.gd`).
 - `godot/assets/sky/sky_panorama.jpg`: the skybox, built by `assets/source/sky/build_sky.py` from `SkyArt.png` (the user approved this one image; the safety check allows only it). The painting is wrapped 140 degrees round the horizon, the rest filled with clouds cut from the painting itself.
 - `godot/assets/`: models (inventory orb, sofa); `godot/assets/sfx/`: footstep clips (from `assets/source/GlassSteps.mp3`; the earlier set was `Footsteps.mp3`), `ui_click.ogg`, `startup_chime.ogg`, `jump.ogg` (ElevenLabs, sources in `assets/source/`).
 
