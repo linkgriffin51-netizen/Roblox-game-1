@@ -1,7 +1,7 @@
 # Working on this game
 
 The game is a Godot 4 project in `godot/` (GDScript, Compatibility renderer). The old Roblox version is
-kept in git history under the tag `roblox-final`.
+kept in git history (last commit that has it: `0b0da25`).
 
 ## How the user works
 - Claude writes code and pushes to GitHub; the user runs `git pull` in `~/Desktop/water-dreams` and

@@ -26,4 +26,4 @@ Fall off the platform and you wake up back on it.
 - A sofa on the platform's far edge.
 - Items and abilities: a fresh start (none yet).
 
-The Roblox version is in git history (tag `roblox-final`).
+The Roblox version is in git history (last commit that has it: `0b0da25`; restore it with `git checkout 0b0da25 -- src default.project.json`).
