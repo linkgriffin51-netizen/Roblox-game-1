@@ -1,14 +1,25 @@
 # Working on this game
 
-## Workflow for 3D models
-Whenever a 3D model is needed for the game:
-1. Claude provides the model file (`.glb` or `.rbxm`), in `assets/source/`, and sends it to the user.
-2. The user imports it into Studio and uploads it to **Toolbox > My Models**.
-3. The user sends back the asset ID. Claude adds it to `Config.Assets` (or a new entry there) and pushes.
-4. The game loads the model by ID at runtime (see `src/server/AssetLoader.luau`).
+The game is a Godot 4 project in `godot/` (GDScript, Compatibility renderer). The old Roblox version is
+kept in git history under the tag `roblox-final`.
 
-Do not ask the user to drag models into ReplicatedStorage. Keep the source files in `assets/source/`.
+## How the user works
+- Claude writes code and pushes to GitHub; the user runs `git pull` in `~/Desktop/water-dreams` and
+  presses play in Godot (it reloads changed files when the window regains focus).
+- If `git pull` complains about untracked `.uid` / `.import` files, delete them with `git clean -fd godot` and pull again.
+- Mouse and keyboard only (mobile was dropped).
 
-## Other notes
-- Rojo syncs code and project structure only. Imported 3D models come through Toolbox IDs.
-- Publishing uploads whatever is in Studio, so `git pull` and Rojo sync before publishing.
+## 3D models and sounds
+No uploading or asset IDs. Put the file in `godot/assets/` (`.glb` for models, `.ogg`/`.wav` for sound),
+keep the source/builder scripts in `assets/source/`, and load it from code with `load("res://assets/...")`.
+For models made in Blender, Claude builds them with `bpy` in the scratchpad, exports `.glb`, and sends the file.
+
+## Testing here
+A Godot 4.4 binary can be downloaded and run headless/with xvfb in the cloud session:
+`xvfb-run -a godot --rendering-method gl_compatibility --rendering-driver opengl3 --path godot -s test.gd`
+(use `--import` first). Screenshots from `root.get_texture().get_image()` work.
+
+## Project layout
+- `godot/scripts/`: `world.gd` (scene, sky, flow), `platform.gd`, `player.gd`, `menu.gd`, `inventory*.gd`, `orb_view.gd`, `hotbar.gd`, `glass.gd`.
+- `godot/shaders/`: glass panel, orb glass, bokeh blur.
+- `godot/assets/`: models (inventory orb, sofa).
