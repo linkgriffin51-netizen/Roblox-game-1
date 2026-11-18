@@ -8,12 +8,9 @@ signal changed
 const HOTBAR_SLOTS := 6
 const CAPACITY := 24
 
-# Placeholder looks until the real item models come over from the Roblox version.
-const ITEMS := {
-	"coffee": {"name": "Coffee", "top": Color8(255, 226, 190), "bottom": Color8(150, 90, 50)},
-	"water": {"name": "Water Bending", "top": Color8(190, 240, 255), "bottom": Color8(20, 120, 230)},
-	"bubbles": {"name": "Bubble Gun", "top": Color8(190, 255, 235), "bottom": Color8(20, 170, 170)},
-}
+# Item definitions: id -> {"name", "top", "bottom"} (the glass colours of its gem).
+# Empty for now: a fresh start for items and abilities.
+const ITEMS := {}
 
 var hotbar: Array = []
 var stored: Array = []
@@ -22,9 +19,7 @@ var stored: Array = []
 func _init() -> void:
 	hotbar.resize(HOTBAR_SLOTS)
 	hotbar.fill("")
-	hotbar[0] = "coffee"
-	hotbar[1] = "water"
-	stored = ["bubbles"]
+	stored = []
 
 
 func info(id: String) -> Dictionary:

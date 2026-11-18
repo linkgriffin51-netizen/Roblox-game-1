@@ -44,6 +44,7 @@ var _infos: Array = []
 var _pivot: Node3D
 var _camera: Camera3D
 var _scale_tween: Tween
+var _container: SubViewportContainer
 
 var _dragging := false
 var _moved := 0.0
@@ -56,17 +57,18 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_points = _fibonacci_points(SLOT_COUNT)
 
-	var container := SubViewportContainer.new()
-	container.stretch = true
-	container.set_anchors_preset(Control.PRESET_FULL_RECT)
-	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(container)
+	# A square window onto the 3D orb, kept as tall as the screen and centred.
+	_container = SubViewportContainer.new()
+	_container.stretch = true
+	_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_container.size = Vector2(720, 720)
+	add_child(_container)
 	var viewport := SubViewport.new()
 	viewport.transparent_bg = true
 	viewport.own_world_3d = true
-	viewport.msaa_3d = Viewport.MSAA_4X
-	viewport.size = Vector2i(1280, 720)
-	container.add_child(viewport)
+	viewport.size = Vector2i(720, 720)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_container.add_child(viewport)
 
 	_add_world(viewport)
 	_pivot = Node3D.new()
@@ -74,6 +76,7 @@ func _ready() -> void:
 	_build_contents()
 	_build_slots()
 	_apply_rotation()
+	print("[Orb] built with %d slots" % _slots.size())
 
 
 # Evenly spread points over a sphere (a "Fibonacci sphere").
@@ -99,20 +102,12 @@ func _add_world(viewport: SubViewport) -> void:
 	_camera.position = Vector3(0, 0, CAMERA_DISTANCE)
 	viewport.add_child(_camera)
 
-	# A bright sky to reflect, so the glass picks up streaks of light.
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color8(150, 200, 255)
-	sky_material.sky_horizon_color = Color8(255, 255, 255)
-	sky_material.ground_horizon_color = Color8(230, 244, 255)
-	sky_material.ground_bottom_color = Color8(120, 180, 240)
-	var sky := Sky.new()
-	sky.sky_material = sky_material
+	# Soft, bright, bluish light from every side.
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_CLEAR_COLOR
-	environment.sky = sky
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.7
-	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.78, 0.88, 1.0)
+	environment.ambient_light_energy = 0.9
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = environment
 	viewport.add_child(world_environment)
@@ -145,8 +140,8 @@ func _glass(back: bool, tint: Color, base_alpha: float, edge_alpha: float, power
 func _shell_materials() -> Array:
 	var tint := Color8(176, 222, 255)
 	return [
-		_glass(true, tint, 0.05, 0.5, 2.2, 0.3, 0.35),
-		_glass(false, tint, 0.07, 0.8, 2.8, 0.45, 0.6),
+		_glass(true, tint, 0.08, 0.55, 2.2, 0.3, 0.4),
+		_glass(false, tint, 0.12, 0.85, 2.6, 0.45, 0.7),
 	]
 
 
@@ -264,7 +259,7 @@ func _build_slots() -> void:
 	plate_mesh.radial_segments = 24
 	plate_mesh.rings = 12
 	var plate_material := StandardMaterial3D.new()
-	plate_material.albedo_color = Color(0.92, 0.97, 1.0, 0.5)
+	plate_material.albedo_color = Color(0.92, 0.97, 1.0, 0.65)
 	plate_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	plate_material.roughness = 0.15
 	plate_material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -352,6 +347,8 @@ func set_items(infos: Array) -> void:
 
 func set_open(open: bool) -> void:
 	_open = open
+	if open:
+		print("[Orb] opening: window %s, view %s" % [size, _container.size])
 	if _scale_tween:
 		_scale_tween.kill()
 	_scale_tween = create_tween()
@@ -375,9 +372,18 @@ func _apply_rotation() -> void:
 	_pivot.basis = _rot.scaled(Vector3.ONE * _scale)
 
 
+func _fit_container() -> void:
+	var side := maxf(size.y, 64.0)
+	var want := Vector2(side, side)
+	if _container.size != want:
+		_container.size = want
+	_container.position = (size - want) / 2.0
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	_fit_container()
 	# Leftover spin slowly dies away; when nobody's touching it, it idles round.
 	_spin *= exp(-2.5 * delta)
 	_idle_for += delta
@@ -454,8 +460,8 @@ func _tap_at(position_on_screen: Vector2) -> void:
 		if depth <= best_depth or (_infos[i] as Dictionary).is_empty():
 			continue
 		var node: Node3D = _slots[i]["node"]
-		var center := _camera.unproject_position(node.global_position)
-		var edge := _camera.unproject_position(node.global_position + _camera.global_basis.x * SLOT_RADIUS * node.scale.x)
+		var center := _camera.unproject_position(node.global_position) + _container.position
+		var edge := _camera.unproject_position(node.global_position + _camera.global_basis.x * SLOT_RADIUS * node.scale.x) + _container.position
 		if position_on_screen.distance_to(center) < center.distance_to(edge) * 1.15:
 			best = i
 			best_depth = depth
