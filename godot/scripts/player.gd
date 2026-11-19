@@ -96,7 +96,7 @@ var _exit_sound: AudioStream
 var _water_players: Array = []
 var _next_water := 0
 var _last_wade := -1
-var _last_splash_ms := -10000
+var _last_splash_tick := -1000
 var _body_material: ShaderMaterial
 var _body_core := Color(0.66, 0.69, 0.74)
 var _body_edge := Color(0.16, 0.17, 0.22)
@@ -380,10 +380,10 @@ func _play_water(stream: AudioStream, volume_db: float, pitch: float) -> void:
 # Landing in the water (called by the moat): the faster you land, the bigger the splash.
 # A fall makes the deep heavy splash; a hop in makes a lighter, brighter one.
 func water_splash(speed: float) -> void:
-	var now := Time.get_ticks_msec()
-	if now - _last_splash_ms < 500:
+	var now := Engine.get_physics_frames()
+	if now - _last_splash_tick < 30:
 		return   # bobbing at the water's edge shouldn't splash again and again
-	_last_splash_ms = now
+	_last_splash_tick = now
 	if speed >= BIG_SPLASH_SPEED and _big_splash:
 		var heavy := clampf((speed - BIG_SPLASH_SPEED) / 20.0, 0.0, 1.0)
 		_play_water(_big_splash, lerpf(-4.0, 0.0, heavy), lerpf(1.0, 0.88, heavy) * randf_range(0.97, 1.03))
