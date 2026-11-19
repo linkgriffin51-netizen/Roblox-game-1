@@ -35,6 +35,7 @@ var _hub: Node3D
 var _town: Node3D
 var _hub_truck: Node3D
 var _music: Node
+var _town_music: Node
 var _in_town := false
 var _travelling := false
 
@@ -92,6 +93,12 @@ func _on_menu_finished() -> void:
 	_music = AreaMusic.new()
 	_music.player = _player
 	add_child(_music)
+	# The town has its own livelier, mall-style soundtrack (only plays while you're there).
+	_town_music = AreaMusic.new()
+	_town_music.stream_path = "res://assets/music/town_area.ogg"
+	_town_music.player = _player
+	_town_music.active = false
+	add_child(_town_music)
 	# The buddy's shop (after he's given you the stars) and your wardrobe (press I).
 	var cosmetics := CosmeticsUI.new()
 	cosmetics.wallet = wallet
@@ -164,6 +171,8 @@ func _switch_area(to_town: bool) -> void:
 	_player.set_water_depth(0.0)
 	if _music:
 		_music.active = not to_town
+	if _town_music:
+		_town_music.active = to_town
 
 
 func _physics_process(_delta: float) -> void:
