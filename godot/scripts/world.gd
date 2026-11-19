@@ -1,5 +1,7 @@
 extends Node3D
-# The whole scene: sky, light, the field, the glass house round the platform, and the player.
+# The whole scene: sky, light, the player, and the two areas: the hub (the field, the glass
+# house, the moat, the buddy and the delivery truck) and the town (built the first time you
+# drive there). Only the area you're in is in the scene tree; the other waits on the side.
 
 const Platform := preload("res://scripts/platform.gd")
 const House := preload("res://scripts/house.gd")
@@ -16,6 +18,11 @@ const Wallet := preload("res://scripts/wallet.gd")
 const StarHud := preload("res://scripts/star_hud.gd")
 const CosmeticsUI := preload("res://scripts/cosmetics_ui.gd")
 const Cosmetics := preload("res://scripts/cosmetics.gd")
+const Truck := preload("res://scripts/truck.gd")
+const Town := preload("res://scripts/town.gd")
+const TravelScreen := preload("res://scripts/travel_screen.gd")
+const TRUCK_SPOT := Vector3(-17.0, -0.35, -57.0)   # left of the bridge as you come out of the house
+const HUB_RETURN_SPOT := Vector3(-8.0, 0.5, -50.0)  # where you step out of the truck at home
 const FALL_LIMIT := -70.0
 
 var _player: CharacterBody3D
@@ -23,6 +30,12 @@ var _sfx: Node
 var _moat: Node3D
 var _buddy: Node3D
 var wallet: Node  # the player's stars (saved)
+var _hub: Node3D
+var _town: Node3D
+var _hub_truck: Node3D
+var _music: Node
+var _in_town := false
+var _travelling := false
 
 
 func _ready() -> void:
@@ -30,14 +43,17 @@ func _ready() -> void:
 	wallet = Wallet.new()
 	wallet.name = "Wallet"
 	add_child(wallet)
-	add_child(Field.new())
-	add_child(House.new())
+	_hub = Node3D.new()
+	_hub.name = "Hub"
+	add_child(_hub)
+	_hub.add_child(Field.new())
+	_hub.add_child(House.new())
 	_moat = Moat.new()
-	add_child(_moat)
+	_hub.add_child(_moat)
 	_buddy = Buddy.new()
 	_buddy.position = BUDDY_SPOT
-	add_child(_buddy)
-	add_child(Platform.new())
+	_hub.add_child(_buddy)
+	_hub.add_child(Platform.new())
 	_player = Player.new()
 	add_child(_player)
 	_respawn()
@@ -46,6 +62,14 @@ func _ready() -> void:
 	_moat.player = _player
 	_buddy.player = _player
 	_player.clicked.connect(_buddy.on_click)
+	# The delivery truck: click it to drive to town.
+	_hub_truck = Truck.new()
+	_hub_truck.position = TRUCK_SPOT
+	_hub_truck.rotation.y = PI / 2.0   # nose pointing away from the house (-Z)
+	_hub_truck.player = _player
+	_hub.add_child(_hub_truck)
+	_player.clicked.connect(_hub_truck.on_click)
+	_hub_truck.travel_requested.connect(_travel.bind(true))
 	Cosmetics.apply(_player, wallet)   # the colour you were wearing last time
 	_sfx = UiSound.new()
 	add_child(_sfx)
@@ -64,9 +88,9 @@ func _on_menu_finished() -> void:
 	inventory_ui.sfx = _sfx
 	add_child(inventory_ui)
 	# The field and house soundtrack (it only plays while you're in that area).
-	var music := AreaMusic.new()
-	music.player = _player
-	add_child(music)
+	_music = AreaMusic.new()
+	_music.player = _player
+	add_child(_music)
 	# The buddy's shop (after he's given you the stars) and your wardrobe (press I).
 	var cosmetics := CosmeticsUI.new()
 	cosmetics.wallet = wallet
@@ -81,10 +105,60 @@ func _on_menu_finished() -> void:
 
 
 func _respawn() -> void:
-	# Arrive in the middle, the camera looking toward +Z (like the Roblox version).
-	_player.global_position = Vector3(0, 0.5, 0)
-	_player.face(PI)
+	if _in_town:
+		_player.global_position = Town.SPAWN
+		_player.face(Town.SPAWN_YAW)
+	else:
+		# Arrive in the middle, the camera looking toward +Z (like the Roblox version).
+		_player.global_position = Vector3(0, 0.5, 0)
+		_player.face(PI)
 	_player.velocity = Vector3.ZERO
+
+
+# Click the truck: the bubbly start-up sound, the loading screen with the truck driving
+# across, and the areas swap while the screen covers the world.
+func _travel(to_town: bool) -> void:
+	if _travelling or to_town == _in_town:
+		return
+	_travelling = true
+	_player.set_active(false)
+	var screen := TravelScreen.new()
+	add_child(screen)
+	screen.start("town" if to_town else "home", _switch_area.bind(to_town))
+	await screen.finished
+	_player.set_active(true)
+	_travelling = false
+
+
+# The area waiting out of the tree isn't freed with the scene, so free it ourselves.
+func _exit_tree() -> void:
+	for area in [_hub, _town]:
+		if area and not area.is_inside_tree():
+			area.free()
+
+
+func _switch_area(to_town: bool) -> void:
+	_in_town = to_town
+	if to_town:
+		if _town == null:
+			_town = Town.new()
+			_town.name = "Town"
+			_town.player = _player
+		remove_child(_hub)
+		add_child(_town)
+		if not _player.clicked.is_connected(_town.truck.on_click):
+			_player.clicked.connect(_town.truck.on_click)
+			_town.truck.travel_requested.connect(_travel.bind(false))
+		_respawn()
+	else:
+		remove_child(_town)
+		add_child(_hub)
+		_player.global_position = HUB_RETURN_SPOT
+		_player.face(0.0)
+		_player.velocity = Vector3.ZERO
+	_player.set_water_depth(0.0)
+	if _music:
+		_music.active = not to_town
 
 
 func _physics_process(_delta: float) -> void:

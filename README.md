@@ -16,6 +16,7 @@ A third-person game set on a frutiger aero blue platform in the sky, made with [
 | Crouch | C |
 | Hotbar | 1-6 or mouse wheel |
 | Inventory orb | Click the glass button top right (Esc closes). Drag to spin; click an item to send it to the hotbar, or a hotbar item to put it away |
+| Drive to town / home | Walk up to the delivery truck and click it |
 | Wardrobe | I (Esc closes): wear the body colours you own |
 | Talk | Click the blue buddy when you're close (click to go on, and to close) |
 
@@ -27,6 +28,7 @@ Fall off the platform and you wake up back on it.
 - Y2K / Frutiger Aero furniture inside: a curved desk with a see-through iMac-style computer (its screen shows a live, animated Aero desktop), keyboard, mouse, clear speakers and a pod chair; a round glass dinner table with four pod chairs and a bowl of aqua orbs; a glass globe lamp hanging from the dome (it really lights the room); and a glass side table with a see-through CD player by the sofa.
 - You play as the same glossy buddy, in gray: his round hands sway side to side and he hops as he walks. The camera is anchored to him, in third person.
 - A glossy blue buddy (in the style of the old messenger icon) standing by the water at the end of the bridge, with floating round hands; every part bobs. Look at him and click to talk: a soft white 3D speech bubble pops up and he types out "Welcome to your world!" with a tiny bubble sound per letter; click to go on, and to close it.
+- A bubbly Frutiger Aero delivery truck is parked left of the bridge outside the house. Click it to drive to the town: a 4 second loading screen with the little truck driving across, and a bubbly start-up sound. The town is flat green plains ringed by mountains, with one glossy road and six avant-garde glass-domed houses (a tower, a bubble cluster, a wave-roofed house, a giant dome, a flying saucer and a stack), each with its own front porch. Click the truck at the end of the road to drive home.
 - Water sounds: wading makes light sloshing steps (deeper water and running make them heavier and lower), hopping in makes a small splash, and dropping in from high up makes a big heavy one. Climbing out of deep water pours off you.
 - Stars are the money: little green glossy glass stars, shown top left. The first time you talk to the buddy he says "Here, this will give you a head start." and 50 stars fly from him to you (saved, so only once). Talk to him again and he opens his shop: glossy glass cards for body colours (blue, green, orange, 15 stars each). What you buy goes in your wardrobe (I) and changes your buddy's colour.
 - A moat round the house with simulated water (ported from the Roblox water engine): rolling waves, ripples that spread and bounce off the banks, a wake when you wade, splashes when you jump in, foam and depth colour. You can wade in (it slows you down) and walk out up the gentle banks.

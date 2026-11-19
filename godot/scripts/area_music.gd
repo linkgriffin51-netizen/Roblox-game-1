@@ -10,6 +10,7 @@ var volume_db := -14.0        # full volume for this track
 var area_half_size := 320.0   # the area: a square this far each way from area_center
 var area_center := Vector3.ZERO
 var player: Node3D
+var active := true            # off while the player is in another area (e.g. the town)
 
 var _player: AudioStreamPlayer
 var _level := 0.0             # 0 = silent, 1 = full
@@ -30,7 +31,7 @@ func _ready() -> void:
 
 
 func _inside() -> bool:
-	if player == null:
+	if player == null or not active:
 		return false
 	var offset := player.global_position - area_center
 	return absf(offset.x) <= area_half_size and absf(offset.z) <= area_half_size

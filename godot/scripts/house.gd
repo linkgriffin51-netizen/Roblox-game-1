@@ -43,7 +43,8 @@ func _build_model() -> void:
 
 
 # Gives every piece of a house-style model its look, by the start of its name.
-# (Also used for the bridge.)
+# (Also used for the bridge, the furniture, the truck and the town's houses.)
+# Lime_* glossy lime green, Dark_* glossy charcoal (tyres).
 static func style(root: Node) -> void:
 	var white := StandardMaterial3D.new()
 	white.albedo_color = Color(0.9, 0.93, 0.97)
@@ -82,6 +83,17 @@ static func style(root: Node) -> void:
 	chrome.roughness = 0.12
 	var screen := ShaderMaterial.new()
 	screen.shader = SCREEN_SHADER
+	var lime := StandardMaterial3D.new()
+	lime.albedo_color = Color8(120, 210, 60)
+	lime.roughness = 0.1
+	lime.metallic_specular = 0.8
+	lime.emission_enabled = true
+	lime.emission = Color8(120, 210, 60)
+	lime.emission_energy_multiplier = 0.12
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color8(28, 34, 48)
+	dark.roughness = 0.2
+	dark.metallic_specular = 0.7
 
 	var meshes: Array[MeshInstance3D] = []
 	_collect_meshes(root, meshes)
@@ -102,6 +114,10 @@ static func style(root: Node) -> void:
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif label.begins_with("Chrome"):
 			mesh.material_override = chrome
+		elif label.begins_with("Lime"):
+			mesh.material_override = lime
+		elif label.begins_with("Dark"):
+			mesh.material_override = dark
 		elif label.begins_with("Screen"):
 			mesh.material_override = screen
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
