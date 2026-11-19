@@ -1,13 +1,21 @@
 extends Node3D
 # A glossy blue buddy standing outside by the water. His head, body and floating round
-# hands each bob gently on their own. Look at him and click to talk: a soft white 3D
-# speech bubble pops up above him saying "Welcome to your world!". Click again and it
-# shrinks away. He turns to face you.
+# hands each bob gently on their own. Click him to talk: a soft white 3D speech bubble
+# pops up and he types out his lines; click to go on to the next line, and after the last
+# one the bubble shrinks away. He turns to face you.
+# The first time you talk he gives you 50 stars for a head start: they fly from him to
+# you in glittering arcs, and each one adds to your stars as it reaches you.
 
 const MODEL_PATH := "res://assets/Buddy.glb"
 const BUDDY_SHADER := preload("res://shaders/buddy_glass.gdshader")
 const BUBBLE_SHADER := preload("res://shaders/chat_bubble.gdshader")
-const LINES := ["Welcome to your world!"]
+const GREETING := "Welcome to your world!"
+const HEAD_START_LINE := "Here, this will give you a head start."
+const HEAD_START_STARS := 50
+const HEAD_START_FLAG := "buddy_head_start"
+const StarCoin := preload("res://scripts/star_coin.gd")
+const STAR_SOUND := "res://assets/sfx/star_collect.ogg"
+const FLYING_STARS := 25         # how many stars fly (each worth a share of the gift)
 const TALK_RANGE := 16.0        # how close you need to be to talk
 const AIM_RADIUS := 3.2         # how near the middle of the screen he must be
 const TYPE_SPEED := 18.0        # letters per second when he speaks
@@ -17,6 +25,7 @@ const TYPE_SOUND := "res://assets/sfx/bubble_type.ogg"
 
 var player: Node3D
 var sfx: Node
+var wallet: Node
 
 var _model: Node3D
 var _parts: Array = []          # [node, rest position, bob height, speed, phase]
@@ -31,6 +40,11 @@ var _shown := 0.0               # how many letters are showing
 var _sounds := {}
 var _audio: Array[AudioStreamPlayer] = []
 var _next_audio := 0
+var _dialogue: Array = []        # this conversation: [{text, action}]
+var _line_index := 0
+var _action_done := false
+var _flights: Array = []         # stars on their way to the player
+var _stars_landed := 0
 
 
 func _ready() -> void:
@@ -177,7 +191,7 @@ func _near_player() -> bool:
 # (Clicking anywhere ends a chat that's open.)
 func on_click(screen_position: Vector2) -> void:
 	if _talking:
-		toggle_talk()
+		advance()
 		return
 	var camera := get_viewport().get_camera_3d()
 	if camera == null or not _near_player():
@@ -194,11 +208,11 @@ func on_click(screen_position: Vector2) -> void:
 
 
 func _load_sounds() -> void:
-	for key in [OPEN_SOUND, CLOSE_SOUND, TYPE_SOUND]:
+	for key in [OPEN_SOUND, CLOSE_SOUND, TYPE_SOUND, STAR_SOUND]:
 		if ResourceLoader.exists(key):
 			_sounds[key] = load(key)
 	# A few players, so quick typing blips overlap instead of cutting off.
-	for i in 4:
+	for i in 8:
 		var player_node := AudioStreamPlayer.new()
 		add_child(player_node)
 		_audio.append(player_node)
@@ -221,8 +235,55 @@ func _start_line(text: String) -> void:
 	_shown = 0.0
 	_bubble_label.text = ""
 	var font: Font = _bubble_label.font if _bubble_label.font else ThemeDB.fallback_font
-	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _bubble_label.font_size).x * _bubble_label.pixel_size
-	_bubble_label.position.x = -width / 2.0
+	var raw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _bubble_label.font_size).x
+	# Long lines get slightly smaller letters so they stay inside the bubble.
+	_bubble_label.pixel_size = minf(0.009, 9.0 / maxf(raw, 1.0))
+	_bubble_label.position.x = -raw * _bubble_label.pixel_size / 2.0
+
+
+# What he says this time. The first time, he also hands over a head start.
+func _conversation() -> Array:
+	var lines := [{"text": GREETING, "action": ""}]
+	if wallet and not wallet.has_flag(HEAD_START_FLAG):
+		lines.append({"text": HEAD_START_LINE, "action": "head_start"})
+	return lines
+
+
+# A click while he's talking: finish typing the line, or go on to the next, or close.
+func advance() -> void:
+	if not _talking:
+		return
+	if _bubble_label.text.length() < _line.length():
+		_bubble_label.text = _line
+		_shown = _line.length()
+		_line_finished()
+		return
+	if _line_index < _dialogue.size() - 1:
+		_line_index += 1
+		_show_line()
+		# a little bounce for the new line
+		if _bubble_tween:
+			_bubble_tween.kill()
+		_bubble_tween = create_tween()
+		_bubble.scale = Vector3.ONE * 0.9
+		_bubble_tween.tween_property(_bubble, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_play(TYPE_SOUND, -8.0, 0.8)
+		return
+	toggle_talk()
+
+
+func _show_line() -> void:
+	_start_line(_dialogue[_line_index]["text"])
+	_action_done = false
+
+
+# Runs a line's action (once) when it has been typed out.
+func _line_finished() -> void:
+	if _action_done:
+		return
+	_action_done = true
+	if _dialogue[_line_index]["action"] == "head_start":
+		give_stars(HEAD_START_STARS)
 
 
 func toggle_talk() -> void:
@@ -233,7 +294,9 @@ func toggle_talk() -> void:
 	if _talking:
 		_bubble.visible = true
 		_bubble.scale = Vector3.ONE * 0.01
-		_start_line(LINES[0])
+		_dialogue = _conversation()
+		_line_index = 0
+		_show_line()
 		_shown = -0.35 * TYPE_SPEED  # wait for the bubble to open before typing
 		_bubble_tween.tween_property(_bubble, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		if not _play(OPEN_SOUND, -6.0, 1.0) and sfx:
@@ -245,12 +308,72 @@ func toggle_talk() -> void:
 			sfx.click(0.85, -9.0)
 
 
+# ---------------------------------------------------------------------------
+# Giving stars: they burst out of him and fly in arcs to the player.
+# ---------------------------------------------------------------------------
+func give_stars(amount: int) -> void:
+	if wallet == null or player == null:
+		return
+	wallet.set_flag(HEAD_START_FLAG)   # only ever once
+	_stars_landed = 0
+	var count := mini(FLYING_STARS, amount)
+	var start := global_position + Vector3(0, 3.0, 0)
+	for i in count:
+		# Share the amount out, so the stars add up exactly.
+		var value := amount / count + (1 if i < amount % count else 0)
+		var star := StarCoin.make()
+		star.visible = false
+		star.top_level = true
+		add_child(star)
+		var burst := Vector3(randf_range(-1.0, 1.0), randf_range(0.6, 1.4), randf_range(-1.0, 1.0)).normalized()
+		_flights.append({
+			"node": star, "value": value, "age": 0.0, "delay": i * 0.055,
+			"duration": randf_range(0.75, 1.0), "start": start + burst * 0.6,
+			"lift": burst * randf_range(3.0, 5.0) + Vector3(0, 3.0, 0), "spin": randf_range(5.0, 9.0),
+		})
+
+
+func _fly_stars(delta: float) -> void:
+	if _flights.is_empty():
+		return
+	var target := player.global_position + Vector3(0, 3.0, 0) if player else global_position
+	for flight in _flights.duplicate():
+		flight["age"] += delta
+		var star: MeshInstance3D = flight["node"]
+		var t: float = (flight["age"] - flight["delay"]) / flight["duration"]
+		if t < 0.0:
+			continue
+		star.visible = true
+		if t >= 1.0:
+			# It reaches you: the stars go into your wallet with a glassy ting.
+			wallet.add(flight["value"])
+			_play(STAR_SOUND, -11.0, minf(1.0 + _stars_landed * 0.025, 1.6))
+			_stars_landed += 1
+			star.queue_free()
+			_flights.erase(flight)
+			continue
+		var e := t * t * (3.0 - 2.0 * t)
+		var start: Vector3 = flight["start"]
+		var control: Vector3 = (start + target) * 0.5 + flight["lift"]
+		var a := start.lerp(control, e)
+		var b := control.lerp(target, e)
+		star.global_position = a.lerp(b, e)
+		star.rotation = Vector3(0.25, flight["age"] * flight["spin"], 0.0)
+		var grow := clampf(t / 0.15, 0.0, 1.0)
+		var shrink := clampf((1.0 - t) / 0.2, 0.0, 1.0)
+		star.scale = Vector3.ONE * (0.4 + 1.1 * grow) * (0.35 + 0.65 * shrink)
+
+
 func _type(delta: float) -> void:
 	if not _talking or _bubble_label.text.length() >= _line.length():
 		return
 	var before := int(maxf(_shown, 0.0))
 	_shown += delta * TYPE_SPEED
 	var now := clampi(int(maxf(_shown, 0.0)), 0, _line.length())
+	if now >= _line.length():
+		_bubble_label.text = _line
+		_line_finished()
+		return
 	if now > before:
 		_bubble_label.text = _line.substr(0, now)
 		var letter := _line[now - 1]
@@ -263,6 +386,7 @@ func _type(delta: float) -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	_type(delta)
+	_fly_stars(delta)
 	# Every part bobs on its own.
 	for part in _parts:
 		var node: Node3D = part[0]
@@ -284,7 +408,7 @@ func _process(delta: float) -> void:
 	# A hint when you can talk.
 	var near := _near_player()
 	_hint.visible = near or _talking
-	_hint.text = "click him to close" if _talking else "click him to talk"
+	_hint.text = ("click to close" if _line_index >= _dialogue.size() - 1 else "click to continue") if _talking else "click him to talk"
 	# Walk away and the chat closes by itself.
 	if _talking and player and player.global_position.distance_to(global_position) > TALK_RANGE * 1.6:
 		toggle_talk()

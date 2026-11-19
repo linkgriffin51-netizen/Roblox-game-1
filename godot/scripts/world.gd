@@ -12,16 +12,22 @@ const Menu := preload("res://scripts/menu.gd")
 const UiSound := preload("res://scripts/ui_sound.gd")
 const InventoryUI := preload("res://scripts/inventory_ui.gd")
 const AreaMusic := preload("res://scripts/area_music.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const StarHud := preload("res://scripts/star_hud.gd")
 const FALL_LIMIT := -70.0
 
 var _player: CharacterBody3D
 var _sfx: Node
 var _moat: Node3D
 var _buddy: Node3D
+var wallet: Node  # the player's stars (saved)
 
 
 func _ready() -> void:
 	_add_environment()
+	wallet = Wallet.new()
+	wallet.name = "Wallet"
+	add_child(wallet)
 	add_child(Field.new())
 	add_child(House.new())
 	_moat = Moat.new()
@@ -41,6 +47,7 @@ func _ready() -> void:
 	_sfx = UiSound.new()
 	add_child(_sfx)
 	_buddy.sfx = _sfx
+	_buddy.wallet = wallet
 	var menu := Menu.new()
 	menu.sfx = _sfx
 	add_child(menu)
@@ -57,6 +64,10 @@ func _on_menu_finished() -> void:
 	var music := AreaMusic.new()
 	music.player = _player
 	add_child(music)
+	# Your stars, top left.
+	var hud := StarHud.new()
+	hud.wallet = wallet
+	add_child(hud)
 
 
 func _respawn() -> void:
