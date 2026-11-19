@@ -8,7 +8,17 @@ extends Node3D
 const TownGround := preload("res://scripts/town_ground.gd")
 const Truck := preload("res://scripts/truck.gd")
 const House := preload("res://scripts/house.gd")
+const Customer := preload("res://scripts/customer.gd")
 const HOUSES_PATH := "res://assets/TownHouses.glb"
+# Each house's customer, in order of the houses: [glossy middle, deep edge].
+const CUSTOMER_COLORS := [
+	[Color(1.0, 0.45, 0.72), Color(0.55, 0.04, 0.3)],    # pink
+	[Color(0.7, 0.45, 1.0), Color(0.22, 0.04, 0.55)],    # purple
+	[Color(1.0, 0.92, 0.25), Color(0.6, 0.45, 0.0)],     # yellow
+	[Color(1.0, 0.3, 0.3), Color(0.5, 0.02, 0.05)],      # red
+	[Color(0.2, 0.9, 0.85), Color(0.0, 0.3, 0.4)],       # teal
+	[Color(0.7, 1.0, 0.3), Color(0.15, 0.4, 0.0)],       # lime
+]
 
 const ROAD_HALF := 7.0
 const ROAD_NORTH := -100.0
@@ -132,6 +142,16 @@ func _build_houses() -> void:
 			shape.shape = mi.mesh.create_trimesh_shape()
 			body.add_child(shape)
 			shape.global_transform = mi.global_transform
+		# A customer sits on the porch bench.
+		var seat := model.get_node_or_null("PorchSeat_%d" % number) as Node3D
+		if seat:
+			var customer := Customer.new()
+			customer.name = "Customer_%d" % number
+			customer.position = seat.position + Vector3(0, -0.02, 0)
+			customer.core_color = CUSTOMER_COLORS[number - 1][0]
+			customer.edge_color = CUSTOMER_COLORS[number - 1][1]
+			customer.player = player
+			model.add_child(customer)
 		# A path from the porch steps to the road.
 		var reach: float = PORCH_REACH[number - 1]
 		var start: float = lot[1] + (reach if east else -reach)
