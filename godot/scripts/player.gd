@@ -52,6 +52,12 @@ const STEP_VOLUME_DB := -15.0      # walking
 const SPRINT_VOLUME_DB := -11.0
 const CROUCH_VOLUME_DB := -23.0
 const LAND_VOLUME_DB := -10.0
+# Water sounds (sfx/water_*.ogg): light sloshes for wading, splashes for jumping in.
+const WADE_COUNT := 5
+const SMALL_SPLASH_COUNT := 4
+const WADE_STRIDE := 6.0
+const BIG_SPLASH_SPEED := 17.0    # landing faster than this makes the big splash
+const MEDIUM_SPLASH_SPEED := 10.0
 
 var crouched := false
 var water_depth := 0.0  # how deep in water your feet are (set by the moat)
@@ -83,6 +89,14 @@ var _jump_buffer := 0.0
 var _jump_sound: AudioStream
 var _jump_player: AudioStreamPlayer
 var _fall_speed := 0.0
+var _wade_sounds: Array = []
+var _small_splashes: Array = []
+var _big_splash: AudioStream
+var _exit_sound: AudioStream
+var _water_players: Array = []
+var _next_water := 0
+var _last_wade := -1
+var _last_splash_ms := -10000
 var _body_material: ShaderMaterial
 var _body_core := Color(0.66, 0.69, 0.74)
 var _body_edge := Color(0.16, 0.17, 0.22)
@@ -324,11 +338,88 @@ func _load_footsteps() -> void:
 		_jump_sound = load("res://assets/sfx/jump.ogg")
 	_jump_player = AudioStreamPlayer.new()
 	add_child(_jump_player)
+	_load_water_sounds()
 	# Two players, taking turns, so quick steps never cut each other off.
 	for i in 2:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
 		_step_players.append(player)
+
+
+func _load_water_sounds() -> void:
+	for i in WADE_COUNT:
+		var path := "res://assets/sfx/water_wade_%d.ogg" % (i + 1)
+		if ResourceLoader.exists(path):
+			_wade_sounds.append(load(path))
+	for i in SMALL_SPLASH_COUNT:
+		var path := "res://assets/sfx/water_splash_small_%d.ogg" % (i + 1)
+		if ResourceLoader.exists(path):
+			_small_splashes.append(load(path))
+	if ResourceLoader.exists("res://assets/sfx/water_splash_big.ogg"):
+		_big_splash = load("res://assets/sfx/water_splash_big.ogg")
+	if ResourceLoader.exists("res://assets/sfx/water_exit.ogg"):
+		_exit_sound = load("res://assets/sfx/water_exit.ogg")
+	# A few players, so a splash and the sloshing round it can overlap.
+	for i in 4:
+		var water_player := AudioStreamPlayer.new()
+		add_child(water_player)
+		_water_players.append(water_player)
+
+
+func _play_water(stream: AudioStream, volume_db: float, pitch: float) -> void:
+	if stream == null:
+		return
+	var water_player: AudioStreamPlayer = _water_players[_next_water]
+	_next_water = (_next_water + 1) % _water_players.size()
+	water_player.stream = stream
+	water_player.volume_db = volume_db
+	water_player.pitch_scale = pitch
+	water_player.play()
+
+
+# Landing in the water (called by the moat): the faster you land, the bigger the splash.
+# A fall makes the deep heavy splash; a hop in makes a lighter, brighter one.
+func water_splash(speed: float) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _last_splash_ms < 500:
+		return   # bobbing at the water's edge shouldn't splash again and again
+	_last_splash_ms = now
+	if speed >= BIG_SPLASH_SPEED and _big_splash:
+		var heavy := clampf((speed - BIG_SPLASH_SPEED) / 20.0, 0.0, 1.0)
+		_play_water(_big_splash, lerpf(-4.0, 0.0, heavy), lerpf(1.0, 0.88, heavy) * randf_range(0.97, 1.03))
+		if not _small_splashes.is_empty():
+			_play_water(_small_splashes[randi() % _small_splashes.size()], -9.0, 0.8)
+	elif not _small_splashes.is_empty():
+		if speed >= MEDIUM_SPLASH_SPEED:
+			# The longer takes (the first is a quick light plop), a bit lower.
+			_play_water(_small_splashes[1 + randi() % maxi(_small_splashes.size() - 1, 1)], -3.0, randf_range(0.88, 0.97))
+		else:
+			_play_water(_small_splashes[randi() % _small_splashes.size()], -9.0, randf_range(1.05, 1.2))
+
+
+# Climbing back out of deeper water: the water pours off you.
+func water_exit(depth: float) -> void:
+	if depth > 0.8:
+		_play_water(_exit_sound, -8.0, randf_range(0.95, 1.05))
+
+
+# One step through water: light in the shallows, heavier and lower when it's deep or you run.
+func _play_wade_step(depth: float, sprinting: bool) -> void:
+	if _wade_sounds.is_empty():
+		return
+	var index := randi() % _wade_sounds.size()
+	if index == _last_wade:
+		index = (index + 1) % _wade_sounds.size()
+	_last_wade = index
+	var deep := clampf(depth / 2.5, 0.0, 1.0)
+	var volume := lerpf(-9.0, -2.0, deep)
+	var pitch := lerpf(1.1, 0.82, deep)
+	if sprinting:
+		volume += 3.0
+		pitch *= 0.93
+	if crouched:
+		volume -= 6.0
+	_play_water(_wade_sounds[index], volume + randf_range(-1.0, 1.0), pitch * randf_range(0.94, 1.08))
 
 
 func _play_jump() -> void:
@@ -365,9 +456,17 @@ func _update_footsteps(delta: float, _speed: float, moving: bool) -> void:
 	_was_on_floor = on_floor
 
 	var flat_speed := Vector3(velocity.x, 0, velocity.z).length()
-	if not on_floor or not moving or flat_speed < 2.0 or water_depth > 0.3:
+	if not on_floor or not moving or flat_speed < 2.0:
 		# Standing still: the next move starts with a step soon after.
 		_step_distance = maxf(_step_distance, STEP_STRIDE * 0.7)
+		return
+	if water_depth > 0.15:
+		# Wading: sloshing instead of footsteps.
+		var sprinting := Input.is_action_pressed("sprint")
+		_step_distance += flat_speed * delta
+		if _step_distance >= WADE_STRIDE * (0.85 if sprinting else 1.0):
+			_step_distance = 0.0
+			_play_wade_step(water_depth, sprinting)
 		return
 
 	var stride := STEP_STRIDE

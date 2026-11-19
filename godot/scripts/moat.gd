@@ -43,6 +43,7 @@ var _material: ShaderMaterial
 var _step_time := 0.0
 var _was_in_water := false
 var _splash: CPUParticles3D
+var _stay_max_depth := 0.0   # deepest you got since you stepped in
 
 
 func _ready() -> void:
@@ -134,18 +135,24 @@ func _interact(delta: float) -> void:
 		depth = maxf(level_at(p.x, p.z) - p.y, 0.0)
 	if player.has_method("set_water_depth"):
 		player.set_water_depth(depth)
-	var in_water := depth > 0.05
+	# (a little slack once you're in, so bobbing at the edge doesn't count as leaving)
+	var in_water := depth > (0.0 if _was_in_water else 0.05)
 	if in_water and not _was_in_water:
 		# Jumping or falling in: a splash, bigger the faster you land.
 		var speed := maxf(-player.velocity.y, 6.0)
 		ripple(p.x, p.z, clampf(speed / 30.0, 0.4, 1.4))
 		_splash_at(Vector3(p.x, MoatShape.WATER_Y, p.z), speed)
+		if player.has_method("water_splash"):
+			player.water_splash(speed)
 	elif in_water:
 		# Wading: a wake behind you.
 		var flat := Vector2(player.velocity.x, player.velocity.z).length()
 		if flat > 1.0:
 			ripple(p.x, p.z, WAKE_STRENGTH * flat / 16.0 * delta * 30.0)
+	if _was_in_water and not in_water and player.has_method("water_exit"):
+		player.water_exit(_stay_max_depth)
 	_was_in_water = in_water
+	_stay_max_depth = maxf(depth, _stay_max_depth) if in_water else 0.0
 
 
 func _build_splash() -> void:
