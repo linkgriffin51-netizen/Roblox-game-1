@@ -10,6 +10,7 @@ const MODEL_PATH := "res://assets/Buddy.glb"
 const BUDDY_SHADER := preload("res://shaders/buddy_glass.gdshader")
 const BUBBLE_SHADER := preload("res://shaders/chat_bubble.gdshader")
 const GREETING := "Welcome to your world!"
+const SHOP_LINE := "Welcome back! Take a look at my shop."
 const HEAD_START_LINE := "Here, this will give you a head start."
 const HEAD_START_STARS := 50
 const HEAD_START_FLAG := "buddy_head_start"
@@ -26,6 +27,8 @@ const TYPE_SOUND := "res://assets/sfx/bubble_type.ogg"
 var player: Node3D
 var sfx: Node
 var wallet: Node
+
+signal shop_requested   # he's done talking: open his shop
 
 var _model: Node3D
 var _parts: Array = []          # [node, rest position, bob height, speed, phase]
@@ -246,6 +249,9 @@ func _conversation() -> Array:
 	var lines := [{"text": GREETING, "action": ""}]
 	if wallet and not wallet.has_flag(HEAD_START_FLAG):
 		lines.append({"text": HEAD_START_LINE, "action": "head_start"})
+	elif wallet:
+		# He's already given you the head start: now he's selling things.
+		lines = [{"text": SHOP_LINE, "action": "shop"}]
 	return lines
 
 
@@ -269,7 +275,10 @@ func advance() -> void:
 		_bubble_tween.tween_property(_bubble, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_play(TYPE_SOUND, -8.0, 0.8)
 		return
+	var open_shop: bool = _dialogue[_line_index]["action"] == "shop"
 	toggle_talk()
+	if open_shop:
+		shop_requested.emit()
 
 
 func _show_line() -> void:
@@ -408,7 +417,7 @@ func _process(delta: float) -> void:
 	# A hint when you can talk.
 	var near := _near_player()
 	_hint.visible = near or _talking
-	_hint.text = ("click to close" if _line_index >= _dialogue.size() - 1 else "click to continue") if _talking else "click him to talk"
+	_hint.text = (("click to open the shop" if _dialogue[_line_index]["action"] == "shop" else "click to close") if _line_index >= _dialogue.size() - 1 else "click to continue") if _talking else "click him to talk"
 	# Walk away and the chat closes by itself.
 	if _talking and player and player.global_position.distance_to(global_position) > TALK_RANGE * 1.6:
 		toggle_talk()

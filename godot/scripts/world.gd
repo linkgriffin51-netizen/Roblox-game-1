@@ -14,6 +14,8 @@ const InventoryUI := preload("res://scripts/inventory_ui.gd")
 const AreaMusic := preload("res://scripts/area_music.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const StarHud := preload("res://scripts/star_hud.gd")
+const CosmeticsUI := preload("res://scripts/cosmetics_ui.gd")
+const Cosmetics := preload("res://scripts/cosmetics.gd")
 const FALL_LIMIT := -70.0
 
 var _player: CharacterBody3D
@@ -44,6 +46,7 @@ func _ready() -> void:
 	_moat.player = _player
 	_buddy.player = _player
 	_player.clicked.connect(_buddy.on_click)
+	Cosmetics.apply(_player, wallet)   # the colour you were wearing last time
 	_sfx = UiSound.new()
 	add_child(_sfx)
 	_buddy.sfx = _sfx
@@ -64,6 +67,13 @@ func _on_menu_finished() -> void:
 	var music := AreaMusic.new()
 	music.player = _player
 	add_child(music)
+	# The buddy's shop (after he's given you the stars) and your wardrobe (press I).
+	var cosmetics := CosmeticsUI.new()
+	cosmetics.wallet = wallet
+	cosmetics.player = _player
+	cosmetics.sfx = _sfx
+	add_child(cosmetics)
+	_buddy.shop_requested.connect(cosmetics.open_shop)
 	# Your stars, top left.
 	var hud := StarHud.new()
 	hud.wallet = wallet

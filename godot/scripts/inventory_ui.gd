@@ -1,7 +1,7 @@
 extends Node
 # Ties the inventory together: the data, the hotbar, the glass orb, the blurred
-# backdrop and the glass button (top right). Tab, B or the button opens the orb;
-# Esc closes it. While it's open the game pauses and the world blurs into bokeh.
+# backdrop and the glass button (top right). Click the button to open the
+# orb; Esc or the button closes it. While it's open the game pauses and the world blurs into bokeh.
 
 const Glass := preload("res://scripts/glass.gd")
 const Inventory := preload("res://scripts/inventory.gd")
@@ -121,10 +121,7 @@ func _build_hint() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_TAB or event.keycode == KEY_B:
-			toggle()
-			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_ESCAPE and _open:
+		if event.keycode == KEY_ESCAPE and _open:
 			toggle()
 			get_viewport().set_input_as_handled()
 
@@ -135,6 +132,9 @@ func _click(pitch: float = 1.0, volume_db: float = -9.0) -> void:
 
 
 func toggle() -> void:
+	# Not while the shop or wardrobe is up (they pause the game too).
+	if not _open and player and player.process_mode == Node.PROCESS_MODE_DISABLED:
+		return
 	_open = not _open
 	_click(1.2 if _open else 0.85, -7.0)
 	# Free (or take back) the mouse first, so it reacts at once.

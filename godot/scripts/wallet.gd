@@ -8,6 +8,7 @@ const SAVE_PATH := "user://water_dreams_save.cfg"
 
 var stars := 0
 var _flags := {}
+var _values := {}   # other saved things (like which body colour is worn)
 
 
 func _ready() -> void:
@@ -40,10 +41,20 @@ func set_flag(flag: String) -> void:
 	save_game()
 
 
+func get_value(key: String, default: Variant) -> Variant:
+	return _values.get(key, default)
+
+
+func set_value(key: String, value: Variant) -> void:
+	_values[key] = value
+	save_game()
+
+
 func save_game() -> void:
 	var config := ConfigFile.new()
 	config.set_value("wallet", "stars", stars)
 	config.set_value("wallet", "flags", _flags)
+	config.set_value("wallet", "values", _values)
 	config.save(SAVE_PATH)
 
 
@@ -52,6 +63,7 @@ func load_game() -> void:
 	if config.load(SAVE_PATH) == OK:
 		stars = int(config.get_value("wallet", "stars", 0))
 		_flags = config.get_value("wallet", "flags", {})
+		_values = config.get_value("wallet", "values", {})
 	changed.emit(stars)
 
 
@@ -59,5 +71,6 @@ func load_game() -> void:
 func reset() -> void:
 	stars = 0
 	_flags = {}
+	_values = {}
 	save_game()
 	changed.emit(stars)

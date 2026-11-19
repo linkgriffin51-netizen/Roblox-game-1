@@ -83,6 +83,9 @@ var _jump_buffer := 0.0
 var _jump_sound: AudioStream
 var _jump_player: AudioStreamPlayer
 var _fall_speed := 0.0
+var _body_material: ShaderMaterial
+var _body_core := Color(0.66, 0.69, 0.74)
+var _body_edge := Color(0.16, 0.17, 0.22)
 
 
 func _ready() -> void:
@@ -107,6 +110,15 @@ func _ready() -> void:
 	floor_snap_length = 0.5
 	_load_footsteps()
 	_place_camera()
+
+
+# His body colour (a cosmetic from the shop). Gray until you buy something.
+func set_body_color(core: Color, edge: Color) -> void:
+	_body_core = core
+	_body_edge = edge
+	if _body_material:
+		_body_material.set_shader_parameter("core_color", core)
+		_body_material.set_shader_parameter("edge_color", edge)
 
 
 # Wading slows you down, and your footsteps go quiet.
@@ -233,15 +245,15 @@ func _build_model() -> void:
 	var scene := (load(MODEL_PATH) as PackedScene).instantiate() as Node3D
 	_model.add_child(scene)
 	# Gray glossy glass (the buddy by the water is blue).
-	var gray := ShaderMaterial.new()
-	gray.shader = BUDDY_SHADER
-	gray.set_shader_parameter("core_color", Color(0.66, 0.69, 0.74))
-	gray.set_shader_parameter("edge_color", Color(0.16, 0.17, 0.22))
+	_body_material = ShaderMaterial.new()
+	_body_material.shader = BUDDY_SHADER
+	_body_material.set_shader_parameter("core_color", _body_core)
+	_body_material.set_shader_parameter("edge_color", _body_edge)
 	# [idle bob height, idle speed, phase, kind]
 	var motion := {"Body": [0.1, 1.6, 0.0, "body"], "Head": [0.14, 1.6, 0.5, "head"], "HandL": [0.22, 2.1, 1.3, "hand"], "HandR": [0.22, 2.1, 2.4, "hand"]}
 	for node in scene.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
-		mesh.material_override = gray
+		mesh.material_override = _body_material
 		for key in motion:
 			if String(mesh.name).contains(key):
 				var m: Array = motion[key]
