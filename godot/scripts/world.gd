@@ -132,6 +132,10 @@ func _respawn() -> void:
 func _travel(to_town: bool) -> void:
 	if _travelling or to_town == _in_town:
 		return
+	if _player.carrying:
+		if _town and _town.delivery:
+			_town.delivery.hud.notify("Hands full!", "Put the package down (Tab) before you drive home.", 3.0)
+		return
 	_travelling = true
 	_player.set_active(false)
 	var screen := TravelScreen.new()
@@ -156,12 +160,14 @@ func _switch_area(to_town: bool) -> void:
 			_town = Town.new()
 			_town.name = "Town"
 			_town.player = _player
+			_town.wallet = wallet
 		remove_child(_hub)
 		add_child(_town)
 		if not _player.clicked.is_connected(_town.truck.on_click):
 			_player.clicked.connect(_town.truck.on_click)
 			_town.truck.travel_requested.connect(_travel.bind(false))
 		_respawn()
+		_town.delivery.start_route()
 	else:
 		remove_child(_town)
 		add_child(_hub)

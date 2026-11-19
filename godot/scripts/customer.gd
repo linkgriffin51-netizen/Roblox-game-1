@@ -51,6 +51,16 @@ func _ready() -> void:
 	body.add_child(shape)
 
 
+# A happy little double hop (when they get their package).
+func cheer() -> void:
+	if _model == null:
+		return
+	var tween := create_tween()
+	for i in 2:
+		tween.tween_property(_model, "position:y", 1.1, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(_model, "position:y", 0.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	for part in _parts:

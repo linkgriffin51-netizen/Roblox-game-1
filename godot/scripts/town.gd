@@ -9,6 +9,7 @@ const TownGround := preload("res://scripts/town_ground.gd")
 const Truck := preload("res://scripts/truck.gd")
 const House := preload("res://scripts/house.gd")
 const Customer := preload("res://scripts/customer.gd")
+const Delivery := preload("res://scripts/delivery.gd")
 const HOUSES_PATH := "res://assets/TownHouses.glb"
 # Each house's customer, in order of the houses: [glossy middle, deep edge].
 const CUSTOMER_COLORS := [
@@ -37,7 +38,10 @@ const SPAWN := Vector3(-6.0, 0.5, 100.0)
 const SPAWN_YAW := 0.0   # looking up the road (north)
 
 var player: Node3D
+var wallet: Node
 var truck: Node3D
+var delivery: Node          # the package route (delivery.gd)
+var _customers: Array = []
 
 
 func _ready() -> void:
@@ -50,6 +54,14 @@ func _ready() -> void:
 	truck.rotation.y = PI / 2.0   # front (+X) to the north (-Z)
 	truck.player = player
 	add_child(truck)
+	delivery = Delivery.new()
+	delivery.player = player
+	delivery.wallet = wallet
+	delivery.truck = truck
+	delivery.area = self
+	delivery.customers = _customers
+	add_child(delivery)
+	delivery.start_route()
 
 
 func _road_material() -> StandardMaterial3D:
@@ -152,6 +164,7 @@ func _build_houses() -> void:
 			customer.edge_color = CUSTOMER_COLORS[number - 1][1]
 			customer.player = player
 			model.add_child(customer)
+			_customers.append(customer)
 		# A path from the porch steps to the road.
 		var reach: float = PORCH_REACH[number - 1]
 		var start: float = lot[1] + (reach if east else -reach)

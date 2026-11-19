@@ -17,6 +17,8 @@ A third-person game set on a frutiger aero blue platform in the sky, made with [
 | Hotbar | 1-6 or mouse wheel |
 | Inventory orb | Click the glass button top right (Esc closes). Drag to spin; click an item to send it to the hotbar, or a hotbar item to put it away |
 | Drive to town / home | Walk up to the delivery truck and click it |
+| Take / pick up / deliver a package | Click the bubble at the top of the screen (or press E) |
+| Put a package down | Tab, then Tab again when the marker is in the green |
 | Wardrobe | I (Esc closes): wear the body colours you own |
 | Talk | Click the blue buddy when you're close (click to go on, and to close) |
 
@@ -31,6 +33,7 @@ Fall off the platform and you wake up back on it.
 - A bubbly Frutiger Aero delivery truck is parked left of the bridge outside the house. Click it to drive to the town: a 4 second loading screen with the little truck driving across, and a bubbly start-up sound. The town is flat green plains ringed by mountains, with one glossy road and six avant-garde glass-domed houses (a tower, a bubble cluster, a wave-roofed house, a giant dome, a flying saucer and a stack), each with its own front porch. Click the truck at the end of the road to drive home.
 - Every house in the town has a customer sitting on the porch bench: the same glossy buddy, each in a different colour (pink, purple, yellow, red, teal, lime). They bob gently and turn to watch you when you walk by. No dialogue yet.
 - The town has its own lively, instrumental Frutiger Aero "shopping mall" soundtrack (about 3 minutes, looping). The hub's soundtrack stops when you drive to town and fades back when you come home.
+- Deliveries: at the truck in town, take a package. Each has a random weight (up to 100 lbs) and colour; heavier ones slow you down, drain stamina faster when you run, and you can't jump while carrying. Run out of stamina and it tumbles to the ground (a damage point; it survives three tumbles and bursts on the fourth); pick it up again. Press Tab to set it down on purpose with a timing skill check (heavier = smaller green zone). Bring it to a customer on their porch and they pay you stars for speed and condition. Each visit the truck has as many packages as houses plus four; you're told when everyone's served, or when you've run out.
 - A green stamina bar (bottom left) drains while you run (Shift) and refills when you don't. Stop early and it starts refilling almost straight away; run it completely dry and you can't run until it has refilled a little, after a longer wait.
 - Water sounds: wading makes light sloshing steps (deeper water and running make them heavier and lower), hopping in makes a small splash, and dropping in from high up makes a big heavy one. Climbing out of deep water pours off you.
 - Stars are the money: little green glossy glass stars, shown top left. The first time you talk to the buddy he says "Here, this will give you a head start." and 50 stars fly from him to you (saved, so only once). Talk to him again and he opens his shop: glossy glass cards for body colours (blue, green, orange, 15 stars each). What you buy goes in your wardrobe (I) and changes your buddy's colour.

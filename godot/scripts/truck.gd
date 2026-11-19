@@ -10,7 +10,7 @@ const House := preload("res://scripts/house.gd")
 const CLICK_RANGE := 22.0
 
 var player: Node3D
-var destination := "town"    # shown in the hint: "click the truck to drive to <destination>"
+var destination := "to town"    # shown in the hint: "click the truck to drive <destination>"
 
 var _hint: Label
 var _model: Node3D
@@ -84,7 +84,7 @@ func _process(delta: float) -> void:
 	var near := _near_player()
 	_hint.visible = near
 	if near:
-		_hint.text = "click the truck to drive to %s" % destination
+		_hint.text = "click the truck to drive %s" % destination
 	# A gentle idle bounce on its springs, like it's eager to go.
 	if _model:
 		_model.position.y = sin(_time * 2.4) * 0.05

@@ -7,6 +7,7 @@ extends CharacterBody3D
 # so you can click things like the buddy to talk to them.
 
 signal clicked(screen_position: Vector2)
+signal ran_out_while_carrying   # stamina hit zero with a package in your hands
 
 const WALK_SPEED := 16.0
 const SPRINT_SPEED := 26.0
@@ -65,6 +66,12 @@ const STAMINA_REGEN := 0.3          # per second when resting
 const REGEN_DELAY := 0.6            # a short pause after you stop running
 const EXHAUST_DELAY := 2.5          # a longer pause after running out completely
 const RUN_AGAIN_AT := 0.2
+# Carrying a package (see delivery.gd): heavier is slower, drains stamina faster when you
+# run, and you can't jump. His hands come round to the front to hold it.
+const CARRY_SLOWEST := 0.45      # speed multiplier at 100 lbs
+const CARRY_DRAIN := 2.0         # extra stamina drain at 100 lbs (x3 in total)
+const CARRY_AHEAD := 1.45        # gap from his middle to the package's near side
+const CARRY_HEIGHT := 2.6
 const BIG_SPLASH_SPEED := 17.0    # landing faster than this makes the big splash
 const MEDIUM_SPLASH_SPEED := 10.0
 
@@ -102,6 +109,10 @@ var stamina := 1.0               # 0 - 1 (shown by the green bar, bottom left)
 var exhausted := false           # ran out: can't run until it's back above RUN_AGAIN_AT
 var sprinting := false           # running right now
 var _regen_wait := 0.0
+var carrying: Node3D = null      # the package in his hands (or null)
+var input_locked := false        # (during the put-down skill check: stand still)
+var _carry_anchor: Node3D
+var _carry_amount := 0.0
 var _wade_sounds: Array = []
 var _small_splashes: Array = []
 var _big_splash: AudioStream
@@ -133,6 +144,9 @@ func _ready() -> void:
 	add_child(_camera)
 	_camera.make_current()
 	_build_model()
+	_carry_anchor = Node3D.new()
+	_carry_anchor.name = "CarryAnchor"
+	add_child(_carry_anchor)
 
 	floor_snap_length = 0.5
 	_load_footsteps()
@@ -207,7 +221,7 @@ func _physics_process(delta: float) -> void:
 	_capsule.height = _height
 	_shape.position.y = _height / 2.0
 
-	var moving := Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() > 0.1
+	var moving := Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() > 0.1 and not input_locked
 	_update_stamina(delta, moving)
 	var speed := WALK_SPEED
 	if crouched:
@@ -215,8 +229,12 @@ func _physics_process(delta: float) -> void:
 	elif sprinting:
 		speed = SPRINT_SPEED
 	speed *= lerpf(1.0, 0.5, clampf(water_depth / 2.5, 0.0, 1.0))
+	if carrying:
+		speed *= lerpf(1.0, CARRY_SLOWEST, _carry_load())
 
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if input_locked:
+		input = Vector2.ZERO
 	var direction := (Basis(Vector3.UP, _yaw) * Vector3(input.x, 0, input.y)).normalized()
 	var accel := 12.0 if is_on_floor() else 3.0
 	var horizontal := Vector3(velocity.x, 0, velocity.z).lerp(direction * speed, minf(1.0, accel * delta))
@@ -231,7 +249,7 @@ func _physics_process(delta: float) -> void:
 		_jump_buffer -= delta
 	if on_floor:
 		velocity.y = maxf(velocity.y, 0.0)
-	if _jump_buffer > 0.0 and _coyote > 0.0 and not crouched:
+	if _jump_buffer > 0.0 and _coyote > 0.0 and not crouched and carrying == null and not input_locked:
 		velocity.y = JUMP_SPEED
 		_jump_buffer = 0.0
 		_coyote = 0.0
@@ -250,16 +268,53 @@ func _physics_process(delta: float) -> void:
 	_place_camera()
 
 
+# ---------------------------------------------------------------------------
+# Carrying packages
+# ---------------------------------------------------------------------------
+func _carry_load() -> float:
+	return clampf(float(carrying.weight) / 100.0, 0.0, 1.0) if carrying else 0.0
+
+
+# Which way he's facing (radians; his front is +X turned by this).
+func facing() -> float:
+	return _facing
+
+
+# Take a package into his hands (it rides on an anchor in front of him).
+func hold(package: Node3D) -> void:
+	carrying = package
+	if package.get_parent():
+		package.get_parent().remove_child(package)
+	_carry_anchor.add_child(package)
+	package.transform = Transform3D.IDENTITY
+	package.set_carried(true)
+
+
+# Let go of the package (the caller decides where it goes). Returns it, out of the tree,
+# with its `transform` set to where it was in the world.
+func release() -> Node3D:
+	var package := carrying
+	carrying = null
+	if package:
+		var at := package.global_transform
+		_carry_anchor.remove_child(package)
+		package.transform = at
+	return package
+
+
 # Running costs stamina; resting gives it back (after a pause, longer if you ran dry).
 func _update_stamina(delta: float, moving: bool) -> void:
 	sprinting = Input.is_action_pressed("sprint") and moving and not crouched and not exhausted
 	if sprinting:
-		stamina = maxf(stamina - STAMINA_DRAIN * delta, 0.0)
+		var drain := STAMINA_DRAIN * (1.0 + CARRY_DRAIN * _carry_load() if carrying else 1.0)
+		stamina = maxf(stamina - drain * delta, 0.0)
 		_regen_wait = REGEN_DELAY
 		if stamina <= 0.0:
 			exhausted = true
 			sprinting = false
 			_regen_wait = EXHAUST_DELAY
+			if carrying:
+				ran_out_while_carrying.emit()
 	elif _regen_wait > 0.0:
 		_regen_wait -= delta
 	else:
@@ -327,6 +382,15 @@ func _update_character(delta: float, moving: bool, direction: Vector3) -> void:
 	_model.scale = Vector3(MODEL_SCALE * (1.0 + 0.04 * (1.0 - crouch_squash)), MODEL_SCALE * crouch_squash * (1.0 + 0.05 * (hop / HOP_HEIGHT) * _walk_amount), MODEL_SCALE)
 	_model.rotation.x = sin(_hop_phase) * LEAN * _walk_amount   # a sway side to side
 
+	# Holding a package: it sits in front of him, bobbing with his hops.
+	_carry_amount = move_toward(_carry_amount, 1.0 if carrying else 0.0, delta * 6.0)
+	var half_width := 1.2
+	var ahead := CARRY_AHEAD + 1.0
+	if carrying:
+		half_width = carrying.size.z / 2.0
+		ahead = CARRY_AHEAD + carrying.size.x / 2.0
+	var turn := Basis(Vector3.UP, _facing)
+	_carry_anchor.transform = Transform3D(turn, turn * Vector3(ahead, CARRY_HEIGHT + hop, 0))
 	for part in _parts:
 		var node: Node3D = part[0]
 		var rest: Vector3 = part[1]
@@ -338,7 +402,12 @@ func _update_character(delta: float, moving: bool, direction: Vector3) -> void:
 			offset += Vector3(0, absf(sin(_hop_phase + 0.7)) * 0.25, side * sin(_hop_phase + 1.2) * HAND_SWAY) * _walk_amount
 		elif part[5] == "head":
 			offset += Vector3(0, absf(sin(_hop_phase - 0.5)) * 0.12, 0) * _walk_amount
-		node.position = rest + offset
+		var pose := rest + offset
+		if part[5] == "hand" and _carry_amount > 0.0:
+			# Hands round to the front, hugging the package's sides (in model space).
+			var hold := Vector3(ahead / MODEL_SCALE, (CARRY_HEIGHT - 0.2) / MODEL_SCALE + idle, float(part[6]) * -1.0 * (half_width / MODEL_SCALE + 0.55))
+			pose = pose.lerp(hold, _carry_amount)
+		node.position = pose
 
 
 # The camera hangs behind the character and swings round him as you drag.
