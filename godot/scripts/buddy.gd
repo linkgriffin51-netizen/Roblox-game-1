@@ -193,6 +193,10 @@ func _near_player() -> bool:
 # A click on the screen: if it lands on him (and you're close), start or end the chat.
 # (Clicking anywhere ends a chat that's open.)
 func on_click(screen_position: Vector2) -> void:
+	# The hub is taken out of the tree while you're in the town, but the player's
+	# click signal stays connected, so ignore clicks then.
+	if not is_inside_tree():
+		return
 	if _talking:
 		advance()
 		return
