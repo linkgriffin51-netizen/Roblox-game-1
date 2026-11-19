@@ -39,21 +39,20 @@ const CLICK_DRAG_LIMIT := 6.0    # a press that moves less than this many pixels
 const MODEL_PATH := "res://assets/Buddy.glb"
 const BUDDY_SHADER := preload("res://shaders/buddy_glass.gdshader")
 const MODEL_SCALE := 0.8
-const HOP_HEIGHT := 0.55
-const HOP_RATE := 0.5            # hops per stud walked
-const HAND_SWAY := 0.55          # how far his hands sway side to side
-const LEAN := deg_to_rad(5.0)    # his body leans side to side with each hop
+# Gliding: he doesn't hop along, he slides, tipping forward into his movement.
+const WALK_LEAN := deg_to_rad(11.0)     # forward tilt while walking
+const RUN_LEAN := deg_to_rad(26.0)      # ...and while running
+const LEAN_STIFFNESS := 90.0            # spring that pulls the tilt to where it should be
+const LEAN_DAMPING_WALK := 9.0         # settles with a gentle bounce after a walk
+const LEAN_DAMPING_RUN := 4.5           # ...and a livelier one after a run
+const LEAN_KICK_WALK := 3.6             # extra backward push when he stops
+const LEAN_KICK_RUN := 5.0
+const HANDS_BACK_WALK := 0.35           # his hands trail behind a little when walking
+const HANDS_BACK_RUN := 1.9             # ...and slide right back when running
+const WHOOSH_PATH := "res://assets/sfx/run_whoosh.ogg"
+const WHOOSH_DB := -18.0                # kept quiet
 
 # Footsteps: one step every so many studs walked (walk / sprint / crouch).
-const STEP_COUNT := 32  # most clips to look for (it loads however many exist)
-const STEP_STRIDE := 7.5
-const SPRINT_STRIDE := 8.7
-const CROUCH_STRIDE := 5.0
-const STEP_VOLUME_DB := -15.0      # walking
-const SPRINT_VOLUME_DB := -11.0
-const CROUCH_VOLUME_DB := -23.0
-const LAND_VOLUME_DB := -10.0
-# Water sounds (sfx/water_*.ogg): light sloshes for wading, splashes for jumping in.
 const WADE_COUNT := 5
 const SMALL_SPLASH_COUNT := 4
 const WADE_STRIDE := 6.0
@@ -83,8 +82,14 @@ var _yaw := PI           # which way the camera looks (PI = toward +Z, like the 
 var _pitch := deg_to_rad(18.0)
 var _pressing := false   # left mouse button held
 var _dragged := 0.0      # how far the mouse has moved since the press
-var _hop_phase := 0.0
 var _walk_amount := 0.0
+var _run_amount := 0.0   # 0 - 1: how much he's running (hands back, leans further)
+var _lean := 0.0         # forward tilt in radians (a spring, so it bounces when he stops)
+var _lean_speed := 0.0
+var _lean_damping := LEAN_DAMPING_WALK
+var _was_gliding := false
+var _whoosh_player: AudioStreamPlayer
+var _whoosh_amount := 0.0
 var _time := 0.0
 var _facing := 0.0
 
@@ -94,10 +99,6 @@ var _camera: Camera3D
 var _model: Node3D
 var _parts: Array = []   # [node, rest position, idle bob height, speed, phase, kind]
 
-var _steps: Array[AudioStream] = []
-var _step_players: Array[AudioStreamPlayer] = []
-var _next_player := 0
-var _last_step := -1
 var _step_distance := 0.0
 var _was_on_floor := true
 var _coyote := 0.0
@@ -149,7 +150,7 @@ func _ready() -> void:
 	add_child(_carry_anchor)
 
 	floor_snap_length = 0.5
-	_load_footsteps()
+	_load_sounds()
 	_place_camera()
 
 
@@ -262,7 +263,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= gravity * delta
 	_fall_speed = -velocity.y
 	move_and_slide()
-	_update_footsteps(delta, speed, input.length() > 0.1)
+	_update_move_sounds(delta, input.length() > 0.1)
 
 	_update_character(delta, input.length() > 0.1, direction)
 	_place_camera()
@@ -362,27 +363,45 @@ func _build_model() -> void:
 				_parts.append([mesh, mesh.position, m[0], m[1], m[2], m[3], 1.0 if key == "HandL" else -1.0])
 
 
-# Turn him toward where he's going, hop and sway while he walks, bob when he stands.
+# Turn him toward where he's going and glide him along, tipping forward into the movement.
+# The tilt is a spring: when he stops it springs back past upright and settles (bigger
+# after a run). His hands trail behind him, and slide right back when he runs.
 func _update_character(delta: float, moving: bool, direction: Vector3) -> void:
 	_time += delta
 	var flat_speed := Vector3(velocity.x, 0, velocity.z).length()
 	var walking := moving and is_on_floor() and flat_speed > 2.0
 	_walk_amount = move_toward(_walk_amount, 1.0 if walking else 0.0, delta * 7.0)
-	if walking:
-		_hop_phase = fmod(_hop_phase + delta * flat_speed * HOP_RATE * PI, TAU * 4.0)
+	var running := walking and sprinting
+	_run_amount = move_toward(_run_amount, 1.0 if running else 0.0, delta * 6.0)
 	if direction.length() > 0.1:
 		var want := atan2(-direction.z, direction.x)   # his front is his +X
 		_facing = lerp_angle(_facing, want, minf(1.0, delta * 12.0))
 	_model.rotation.y = _facing
 
-	# He hops up and down, squashing a little when he lands, and leans side to side.
-	var hop := absf(sin(_hop_phase)) * HOP_HEIGHT * _walk_amount
-	var crouch_squash := clampf(_height / STAND_HEIGHT, 0.6, 1.0)
-	_model.position.y = hop
-	_model.scale = Vector3(MODEL_SCALE * (1.0 + 0.04 * (1.0 - crouch_squash)), MODEL_SCALE * crouch_squash * (1.0 + 0.05 * (hop / HOP_HEIGHT) * _walk_amount), MODEL_SCALE)
-	_model.rotation.x = sin(_hop_phase) * LEAN * _walk_amount   # a sway side to side
+	# The forward tilt (his front is +X, so tipping forward is a negative turn about Z).
+	var speed_fraction := clampf(flat_speed / SPRINT_SPEED, 0.0, 1.0)
+	var target := 0.0
+	if walking:
+		target = lerpf(WALK_LEAN, RUN_LEAN, _run_amount) * clampf(speed_fraction * 2.2, 0.0, 1.0)
+		target *= lerpf(1.0, 0.3, _carry_amount)   # carrying a package: stay more upright
+	if walking:
+		_lean_damping = lerpf(LEAN_DAMPING_WALK, LEAN_DAMPING_RUN, _run_amount)
+	if _was_gliding and not walking:
+		# He just stopped: a push back past upright, harder after a run.
+		_lean_speed -= _lean * lerpf(LEAN_KICK_WALK, LEAN_KICK_RUN, _run_amount)
+	_was_gliding = walking
+	_lean_speed += (LEAN_STIFFNESS * (target - _lean) - _lean_damping * _lean_speed) * delta
+	_lean += _lean_speed * delta
+	_lean = clampf(_lean, -0.7, 0.9)
 
-	# Holding a package: it sits in front of him, bobbing with his hops.
+	# No hopping: he stays level, only squashing when he crouches.
+	var crouch_squash := clampf(_height / STAND_HEIGHT, 0.6, 1.0)
+	_model.position.y = 0.0
+	_model.scale = Vector3(MODEL_SCALE * (1.0 + 0.04 * (1.0 - crouch_squash)), MODEL_SCALE * crouch_squash, MODEL_SCALE)
+	_model.rotation.x = 0.0
+	_model.rotation.z = -_lean
+
+	# Holding a package: it sits in front of him.
 	_carry_amount = move_toward(_carry_amount, 1.0 if carrying else 0.0, delta * 6.0)
 	var half_width := 1.2
 	var ahead := CARRY_AHEAD + 1.0
@@ -390,18 +409,16 @@ func _update_character(delta: float, moving: bool, direction: Vector3) -> void:
 		half_width = carrying.size.z / 2.0
 		ahead = CARRY_AHEAD + carrying.size.x / 2.0
 	var turn := Basis(Vector3.UP, _facing)
-	_carry_anchor.transform = Transform3D(turn, turn * Vector3(ahead, CARRY_HEIGHT + hop, 0))
+	_carry_anchor.transform = Transform3D(turn, turn * Vector3(ahead, CARRY_HEIGHT, 0))
+	var trail := lerpf(HANDS_BACK_WALK, HANDS_BACK_RUN, _run_amount) * _walk_amount
 	for part in _parts:
 		var node: Node3D = part[0]
 		var rest: Vector3 = part[1]
 		var idle: float = sin(_time * float(part[3]) + float(part[4])) * float(part[2]) * (1.0 - _walk_amount)
 		var offset := Vector3(0, idle, 0)
 		if part[5] == "hand":
-			# While he walks his round hands swing side to side, out of step with his body.
-			var side: float = part[6]
-			offset += Vector3(0, absf(sin(_hop_phase + 0.7)) * 0.25, side * sin(_hop_phase + 1.2) * HAND_SWAY) * _walk_amount
-		elif part[5] == "head":
-			offset += Vector3(0, absf(sin(_hop_phase - 0.5)) * 0.12, 0) * _walk_amount
+			# His hands trail behind (his back is -X), sliding right back when he runs.
+			offset += Vector3(-trail, 0.1 * _run_amount, 0)
 		var pose := rest + offset
 		if part[5] == "hand" and _carry_amount > 0.0:
 			# Hands round to the front, hugging the package's sides (in model space).
@@ -430,22 +447,21 @@ func _place_camera() -> void:
 # ---------------------------------------------------------------------------
 # Footsteps
 # ---------------------------------------------------------------------------
-func _load_footsteps() -> void:
-	for i in STEP_COUNT:
-		var path := "res://assets/sfx/footstep_%02d.ogg" % (i + 1)
-		if not ResourceLoader.exists(path):
-			break
-		_steps.append(load(path))
+func _load_sounds() -> void:
 	if ResourceLoader.exists("res://assets/sfx/jump.ogg"):
 		_jump_sound = load("res://assets/sfx/jump.ogg")
 	_jump_player = AudioStreamPlayer.new()
 	add_child(_jump_player)
 	_load_water_sounds()
-	# Two players, taking turns, so quick steps never cut each other off.
-	for i in 2:
-		var player := AudioStreamPlayer.new()
-		add_child(player)
-		_step_players.append(player)
+	# The soft rush of air while he runs (loops while you run).
+	if ResourceLoader.exists(WHOOSH_PATH):
+		var stream := load(WHOOSH_PATH) as AudioStreamOggVorbis
+		if stream:
+			stream.loop = true
+			_whoosh_player = AudioStreamPlayer.new()
+			_whoosh_player.stream = stream
+			_whoosh_player.volume_db = -60.0
+			add_child(_whoosh_player)
 
 
 func _load_water_sounds() -> void:
@@ -533,55 +549,27 @@ func _play_jump() -> void:
 	_jump_player.play()
 
 
-func _play_step(volume_db: float, pitch: float) -> void:
-	if _steps.is_empty():
-		return
-	# Never the same clip twice in a row.
-	var index := randi() % _steps.size()
-	if index == _last_step:
-		index = (index + 1) % _steps.size()
-	_last_step = index
-	var player := _step_players[_next_player]
-	_next_player = (_next_player + 1) % _step_players.size()
-	player.stream = _steps[index]
-	player.volume_db = volume_db + randf_range(-1.5, 1.0)
-	player.pitch_scale = pitch * randf_range(0.94, 1.08)
-	player.play()
-
-
-func _update_footsteps(delta: float, _speed: float, moving: bool) -> void:
+func _update_move_sounds(delta: float, moving: bool) -> void:
 	var on_floor := is_on_floor()
-	# A heavier step when you land from a jump or a fall.
-	if on_floor and not _was_on_floor and _fall_speed > 18.0:
-		_play_step(LAND_VOLUME_DB, 0.85)
-		_step_distance = 0.0
-	_was_on_floor = on_floor
-
 	var flat_speed := Vector3(velocity.x, 0, velocity.z).length()
-	if not on_floor or not moving or flat_speed < 2.0:
-		# Standing still: the next move starts with a step soon after.
-		_step_distance = maxf(_step_distance, STEP_STRIDE * 0.7)
-		return
-	if water_depth > 0.15:
-		# Wading: sloshing instead of footsteps.
+	var gliding := on_floor and moving and flat_speed > 2.0
+	# (No footsteps: he glides. Only the water sloshes, and the wind rushes when he runs.)
+	if gliding and water_depth > 0.15:
 		_step_distance += flat_speed * delta
 		if _step_distance >= WADE_STRIDE * (0.85 if sprinting else 1.0):
 			_step_distance = 0.0
 			_play_wade_step(water_depth, sprinting)
+	else:
+		_step_distance = maxf(_step_distance, WADE_STRIDE * 0.7)
+	_was_on_floor = on_floor
+	if _whoosh_player == null:
 		return
-
-	var stride := STEP_STRIDE
-	var volume := STEP_VOLUME_DB
-	var pitch := 1.0
-	if crouched:
-		stride = CROUCH_STRIDE
-		volume = CROUCH_VOLUME_DB
-		pitch = 0.92
-	elif sprinting:
-		stride = SPRINT_STRIDE
-		volume = SPRINT_VOLUME_DB
-		pitch = 1.05
-	_step_distance += flat_speed * delta
-	if _step_distance >= stride:
-		_step_distance = 0.0
-		_play_step(volume, pitch)
+	var running := gliding and sprinting and water_depth < 0.15 and flat_speed > 12.0
+	_whoosh_amount = move_toward(_whoosh_amount, 1.0 if running else 0.0, delta * (3.0 if running else 4.0))
+	if _whoosh_amount > 0.01:
+		if not _whoosh_player.playing:
+			_whoosh_player.play()
+		_whoosh_player.volume_db = lerpf(-50.0, WHOOSH_DB, _whoosh_amount)
+		_whoosh_player.pitch_scale = lerpf(0.9, 1.08, clampf(flat_speed / SPRINT_SPEED, 0.0, 1.0))
+	elif _whoosh_player.playing:
+		_whoosh_player.stop()
