@@ -49,7 +49,7 @@ const LEAN_KICK_WALK := 3.6             # extra backward push when he stops
 const LEAN_KICK_RUN := 5.0
 const HANDS_BACK_WALK := 0.35           # his hands trail behind a little when walking
 const HANDS_BACK_RUN := 1.9             # ...and slide right back when running
-const WHOOSH_PATH := "res://assets/sfx/run_whoosh.ogg"
+const WHOOSH_PATH := "res://assets/sfx/run_water.ogg"
 const WHOOSH_DB := -18.0                # kept quiet
 
 # Footsteps: one step every so many studs walked (walk / sprint / crouch).
