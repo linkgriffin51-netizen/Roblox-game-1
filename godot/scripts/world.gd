@@ -16,6 +16,7 @@ const InventoryUI := preload("res://scripts/inventory_ui.gd")
 const AreaMusic := preload("res://scripts/area_music.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const StarHud := preload("res://scripts/star_hud.gd")
+const StaminaHud := preload("res://scripts/stamina_hud.gd")
 const CosmeticsUI := preload("res://scripts/cosmetics_ui.gd")
 const Cosmetics := preload("res://scripts/cosmetics.gd")
 const Truck := preload("res://scripts/truck.gd")
@@ -98,6 +99,10 @@ func _on_menu_finished() -> void:
 	cosmetics.sfx = _sfx
 	add_child(cosmetics)
 	_buddy.shop_requested.connect(cosmetics.open_shop)
+	# Your stamina, bottom left.
+	var stamina_hud := StaminaHud.new()
+	stamina_hud.player = _player
+	add_child(stamina_hud)
 	# Your stars, top left.
 	var hud := StarHud.new()
 	hud.wallet = wallet

@@ -56,6 +56,15 @@ const LAND_VOLUME_DB := -10.0
 const WADE_COUNT := 5
 const SMALL_SPLASH_COUNT := 4
 const WADE_STRIDE := 6.0
+# Stamina: running (Shift) drains it, and it fills back up when you aren't running.
+# Run it completely dry and you can't run for a while: it waits EXHAUST_DELAY before it
+# starts to refill, and you can run again once it's back above RUN_AGAIN_AT and you've
+# let go of Shift once.
+const STAMINA_DRAIN := 0.2          # per second of running (5 seconds from full)
+const STAMINA_REGEN := 0.3          # per second when resting
+const REGEN_DELAY := 0.6            # a short pause after you stop running
+const EXHAUST_DELAY := 2.5          # a longer pause after running out completely
+const RUN_AGAIN_AT := 0.2
 const BIG_SPLASH_SPEED := 17.0    # landing faster than this makes the big splash
 const MEDIUM_SPLASH_SPEED := 10.0
 
@@ -89,6 +98,10 @@ var _jump_buffer := 0.0
 var _jump_sound: AudioStream
 var _jump_player: AudioStreamPlayer
 var _fall_speed := 0.0
+var stamina := 1.0               # 0 - 1 (shown by the green bar, bottom left)
+var exhausted := false           # ran out: can't run until it's back above RUN_AGAIN_AT
+var sprinting := false           # running right now
+var _regen_wait := 0.0
 var _wade_sounds: Array = []
 var _small_splashes: Array = []
 var _big_splash: AudioStream
@@ -194,10 +207,12 @@ func _physics_process(delta: float) -> void:
 	_capsule.height = _height
 	_shape.position.y = _height / 2.0
 
+	var moving := Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() > 0.1
+	_update_stamina(delta, moving)
 	var speed := WALK_SPEED
 	if crouched:
 		speed = CROUCH_SPEED
-	elif Input.is_action_pressed("sprint"):
+	elif sprinting:
 		speed = SPRINT_SPEED
 	speed *= lerpf(1.0, 0.5, clampf(water_depth / 2.5, 0.0, 1.0))
 
@@ -233,6 +248,24 @@ func _physics_process(delta: float) -> void:
 
 	_update_character(delta, input.length() > 0.1, direction)
 	_place_camera()
+
+
+# Running costs stamina; resting gives it back (after a pause, longer if you ran dry).
+func _update_stamina(delta: float, moving: bool) -> void:
+	sprinting = Input.is_action_pressed("sprint") and moving and not crouched and not exhausted
+	if sprinting:
+		stamina = maxf(stamina - STAMINA_DRAIN * delta, 0.0)
+		_regen_wait = REGEN_DELAY
+		if stamina <= 0.0:
+			exhausted = true
+			sprinting = false
+			_regen_wait = EXHAUST_DELAY
+	elif _regen_wait > 0.0:
+		_regen_wait -= delta
+	else:
+		stamina = minf(stamina + STAMINA_REGEN * delta, 1.0)
+		if exhausted and stamina >= RUN_AGAIN_AT and not Input.is_action_pressed("sprint"):
+			exhausted = false   # (you have to let go of Shift once, so holding it doesn't flicker)
 
 
 func _blocked_above(target_height: float) -> bool:
@@ -462,7 +495,6 @@ func _update_footsteps(delta: float, _speed: float, moving: bool) -> void:
 		return
 	if water_depth > 0.15:
 		# Wading: sloshing instead of footsteps.
-		var sprinting := Input.is_action_pressed("sprint")
 		_step_distance += flat_speed * delta
 		if _step_distance >= WADE_STRIDE * (0.85 if sprinting else 1.0):
 			_step_distance = 0.0
@@ -476,7 +508,7 @@ func _update_footsteps(delta: float, _speed: float, moving: bool) -> void:
 		stride = CROUCH_STRIDE
 		volume = CROUCH_VOLUME_DB
 		pitch = 0.92
-	elif Input.is_action_pressed("sprint"):
+	elif sprinting:
 		stride = SPRINT_STRIDE
 		volume = SPRINT_VOLUME_DB
 		pitch = 1.05
