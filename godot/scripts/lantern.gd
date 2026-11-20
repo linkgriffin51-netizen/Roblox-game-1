@@ -14,10 +14,15 @@ const STRAP := 0.1                     # gap between the clip and the lantern's 
 const HALF := -Model.CENTER_Y * Model.SCALE   # ring to the middle of the glass (after scaling)
 const REACH := STRAP + HALF            # clip to the lantern's middle (the swinging mass)
 const GRAVITY := 28.0
-const SPRING := 170.0                  # how stiff the strap is (higher = less stretchy)
-const DAMPING := 1.7                   # how quickly the swinging dies down
+const SPRING := 900.0                  # how stiff the strap is (very little stretch)
+const MAX_STRETCH := 0.06              # the strap can never stretch more than this (a hard limit)
+const DAMPING := 2.2                   # how quickly the swinging dies down
+const MAX_SPEED := 30.0                # (so a sudden jump can't fling it)
 const BODY_RADII := Vector3(2.2, 1.9, 2.2)   # an ellipsoid round his body (model space) it can't enter
 const BODY_CENTER_Y := 1.65
+const HEAD_CENTER := Vector3(0, 4.25, 0)     # ...and his head
+const HEAD_RADIUS := 1.5
+const HAND_RADIUS := 0.85              # ...and his hands (world studs, includes the lantern's own size)
 const FLOOR_CLEARANCE := 0.55          # the lantern's middle never goes lower than this above his feet
 
 var player: Node3D
@@ -142,29 +147,23 @@ func _physics_process(delta: float) -> void:
 		to = _pos - anchor
 	var dist := maxf(to.length(), 0.001)
 	var dir := to / dist
-	# Gravity, plus a stiff elastic strap that pulls it back to its length.
+	# Gravity, plus a stiff strap that pulls it back to its length.
 	var accel := Vector3(0, -GRAVITY, 0) - dir * SPRING * (dist - REACH)
 	_vel += accel * delta
 	_vel *= maxf(1.0 - DAMPING * delta, 0.0)
+	_vel = _vel.limit_length(MAX_SPEED)
 	_pos += _vel * delta
 
-	# It can't pass through his body (an ellipsoid, checked in his own model space).
-	var inverse := t.affine_inverse()
-	var q: Vector3 = inverse * _pos
-	var n := Vector3(q.x / BODY_RADII.x, (q.y - BODY_CENTER_Y) / BODY_RADII.y, q.z / BODY_RADII.z)
-	if n.length() < 1.0:
-		var out := n.normalized() if n.length() > 0.001 else Vector3(0, 0, 1)
-		var pushed: Vector3 = t * Vector3(out.x * BODY_RADII.x, BODY_CENTER_Y + out.y * BODY_RADII.y, out.z * BODY_RADII.z)
-		var outward := (pushed - _pos).normalized()
-		_pos = pushed
-		var speed_in := _vel.dot(outward)
-		if speed_in < 0.0:
-			_vel -= outward * speed_in * 1.3   # a little bounce off him
-	# ...or the ground.
+	# Hard limits: it can't pass through his body, head or hands, or the ground, and the
+	# strap can't stretch past its limit. A few passes so they agree with each other.
+	for pass_index in 3:
+		_collide(t)
+		_limit_strap(anchor)
 	var floor_y: float = player.global_position.y + FLOOR_CLEARANCE
 	if _pos.y < floor_y:
 		_pos.y = floor_y
-		_vel.y = absf(_vel.y) * 0.3
+		_vel.y = maxf(_vel.y, 0.0) * 0.3
+		_limit_strap(anchor)
 
 	# Hang from the clip: its top is toward the clip, turned to face the way he does.
 	var up := (anchor - _pos).normalized()
@@ -176,3 +175,55 @@ func _physics_process(delta: float) -> void:
 	_clip.global_position = anchor
 
 
+# Keep the strap within its limit (no more than MAX_STRETCH longer than REACH).
+func _limit_strap(anchor: Vector3) -> void:
+	var to := _pos - anchor
+	var longest := REACH + MAX_STRETCH
+	if to.length() > longest:
+		var dir := to.normalized()
+		_pos = anchor + dir * longest
+		var outward := _vel.dot(dir)
+		if outward > 0.0:
+			_vel -= dir * outward   # (it stops dead at the end of the strap)
+
+
+# Push the lantern out of his body, head and hands. It's tested at its middle, near the top
+# and near the bottom, so no part of the glass goes inside him.
+func _collide(t: Transform3D) -> void:
+	var axis := (_pos - (t * HIP)).normalized()   # from the clip down the lantern
+	var inverse := t.affine_inverse()
+	var worst := Vector3.ZERO
+	for offset in [0.0, -HALF * 0.8, HALF * 0.8]:
+		var point: Vector3 = _pos + axis * offset
+		# His body: an ellipsoid, checked in his own model space.
+		var q: Vector3 = inverse * point
+		var n := Vector3(q.x / BODY_RADII.x, (q.y - BODY_CENTER_Y) / BODY_RADII.y, q.z / BODY_RADII.z)
+		if n.length() < 1.0:
+			var out := n.normalized() if n.length() > 0.001 else Vector3(0, 0, 1)
+			var pushed: Vector3 = t * Vector3(out.x * BODY_RADII.x, BODY_CENTER_Y + out.y * BODY_RADII.y, out.z * BODY_RADII.z)
+			if (pushed - point).length() > worst.length():
+				worst = pushed - point
+		# His head.
+		var head: Vector3 = t * HEAD_CENTER
+		var from_head := point - head
+		var head_radius := HEAD_RADIUS * t.basis.get_scale().x
+		if from_head.length() < head_radius:
+			var pushed_head := head + from_head.normalized() * head_radius
+			if (pushed_head - point).length() > worst.length():
+				worst = pushed_head - point
+		# His hands.
+		for part in player._parts:
+			if part[5] != "hand":
+				continue
+			var hand: Vector3 = (part[0] as Node3D).global_position
+			var from_hand := point - hand
+			if from_hand.length() < HAND_RADIUS:
+				var pushed_hand := hand + from_hand.normalized() * HAND_RADIUS
+				if (pushed_hand - point).length() > worst.length():
+					worst = pushed_hand - point
+	if worst != Vector3.ZERO:
+		_pos += worst
+		var push_dir := worst.normalized()
+		var into := _vel.dot(push_dir)
+		if into < 0.0:
+			_vel -= push_dir * into * 1.2   # a little bounce off him
