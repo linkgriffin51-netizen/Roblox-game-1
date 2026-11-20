@@ -20,6 +20,7 @@ const StaminaHud := preload("res://scripts/stamina_hud.gd")
 const CosmeticsUI := preload("res://scripts/cosmetics_ui.gd")
 const Cosmetics := preload("res://scripts/cosmetics.gd")
 const Lantern := preload("res://scripts/lantern.gd")
+const PerfOverlay := preload("res://scripts/perf_overlay.gd")
 const Truck := preload("res://scripts/truck.gd")
 const Town := preload("res://scripts/town.gd")
 const TravelScreen := preload("res://scripts/travel_screen.gd")
@@ -91,6 +92,8 @@ func _on_menu_finished() -> void:
 	inventory_ui.sfx = _sfx
 	inventory_ui.wallet = wallet
 	add_child(inventory_ui)
+	# F3 shows or hides a small performance read-out (fps, draw calls, resolution).
+	add_child(PerfOverlay.new())
 	# The lantern: hangs on your hip while it's in your hotbar (F to light it).
 	var lantern := Lantern.new()
 	lantern.player = _player

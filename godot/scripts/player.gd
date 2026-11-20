@@ -74,6 +74,7 @@ const RUN_AGAIN_AT := 0.2
 # Carrying a package (see delivery.gd): heavier is slower, drains stamina faster when you
 # run, and you can't jump. His hands come round to the front to hold it.
 const CARRY_SLOWEST := 0.45      # speed multiplier at 100 lbs
+const CARRY_HOLD_DRAIN := 0.06  # stamina per second just for holding a 100 lb package (less for light ones), even standing still
 const CARRY_DRAIN := 2.0         # extra stamina drain at 100 lbs (x3 in total)
 const CARRY_AHEAD := 1.45        # gap from his middle to the package's near side
 const CARRY_HEIGHT := 2.6
@@ -339,22 +340,30 @@ func release() -> Node3D:
 # Running costs stamina; resting gives it back (after a pause, longer if you ran dry).
 func _update_stamina(delta: float, moving: bool) -> void:
 	sprinting = Input.is_action_pressed("sprint") and moving and not crouched and not exhausted
+	var heft := _carry_load()
+	var before := stamina
 	if sprinting:
-		var drain := STAMINA_DRAIN * (1.0 + CARRY_DRAIN * _carry_load() if carrying else 1.0)
+		# Running costs the most (a heavy package makes it cost up to 3 times more).
+		var drain := STAMINA_DRAIN * (1.0 + CARRY_DRAIN * heft if carrying else 1.0)
 		stamina = maxf(stamina - drain * delta, 0.0)
 		_regen_wait = REGEN_DELAY
-		if stamina <= 0.0:
-			exhausted = true
-			sprinting = false
-			_regen_wait = EXHAUST_DELAY
-			if carrying:
-				ran_out_while_carrying.emit()
+	elif carrying:
+		# Holding a package tires you out, even when you're only walking or standing,
+		# in proportion to its weight (but much more slowly than running).
+		stamina = maxf(stamina - CARRY_HOLD_DRAIN * heft * delta, 0.0)
+		_regen_wait = REGEN_DELAY
 	elif _regen_wait > 0.0:
 		_regen_wait -= delta
 	else:
 		stamina = minf(stamina + STAMINA_REGEN * delta, 1.0)
 		if exhausted and stamina >= RUN_AGAIN_AT and not Input.is_action_pressed("sprint"):
 			exhausted = false   # (you have to let go of Shift once, so holding it doesn't flicker)
+	if stamina <= 0.0 and before > 0.0:
+		exhausted = true
+		sprinting = false
+		_regen_wait = EXHAUST_DELAY
+		if carrying:
+			ran_out_while_carrying.emit()
 
 
 func _blocked_above(target_height: float) -> bool:

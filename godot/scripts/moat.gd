@@ -20,6 +20,7 @@ const RIPPLE_STEP := 1.0 / 30.0
 const RIPPLE_DAMPING := 0.985
 const RIPPLE_LIMIT := 1.2
 const WAKE_STRENGTH := 0.05     # per sim step, at walking speed
+const AWAKE_STEPS := 600       # the ripples sleep this many steps after the last disturbance (they've died away by then)
 const MESH_CELL := 0.6          # detail of the drawn surface
 
 # The bridge, as in build_bridge.py (game coordinates: it runs toward -Z).
@@ -41,6 +42,7 @@ var _image: Image
 var _texture: ImageTexture
 var _material: ShaderMaterial
 var _step_time := 0.0
+var _awake := 0              # steps left before the still water goes to sleep
 var _was_in_water := false
 var _splash: CPUParticles3D
 var _stay_max_depth := 0.0   # deepest you got since you stepped in
@@ -86,6 +88,7 @@ func ripple(x: float, z: float, strength: float) -> void:
 	if index < 0 or not MoatShape.is_water(x, z):
 		return
 	var s := clampf(strength, 0.0, 1.5)
+	_awake = AWAKE_STEPS
 	_h[index] -= s
 	for offset in [-1, 1, -_count, _count]:
 		_h[index + offset] -= s * 0.5
@@ -116,8 +119,16 @@ func _physics_process(delta: float) -> void:
 	var stepped := false
 	while _step_time >= RIPPLE_STEP:
 		_step_time -= RIPPLE_STEP
+		if _awake <= 0:
+			continue   # still water: nothing to work out
 		_step_ripples()
 		stepped = true
+		_awake -= 1
+		if _awake == 0:
+			# The ripples have died away (to less than a thousandth of a stud): make the water
+			# perfectly flat and stop working on it until something disturbs it again.
+			_h.fill(0.0)
+			_hp.fill(0.0)
 	if stepped:
 		_image.set_data(_count, _count, false, Image.FORMAT_RF, _h.to_byte_array())
 		_texture.update(_image)

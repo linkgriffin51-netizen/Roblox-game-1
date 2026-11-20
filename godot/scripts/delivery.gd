@@ -4,9 +4,12 @@ extends Node
 # 1-100 lbs, and a random colour), carry it to a customer on their porch and hand it over:
 # they pay you in stars for how quickly it got there and how battered it is.
 #  - Heavy packages slow you down, drain stamina faster when you run, and you can't jump.
-#  - Run out of stamina while carrying and the package tumbles to the ground (a damage
-#    point). Pick it up again from the ground. It survives three tumbles; the fourth bursts it.
-#  - Tab: put it down on purpose, with a timing skill check. Hit it and you set it down
+#    Just holding one tires you too (in proportion to its weight, but much slower than running).
+#  - Run out of stamina while carrying and the same timing skill check starts: hit it and you
+#    set the package down safely (no damage); miss it and it tumbles (a damage point).
+#    Pick it up again from the ground. It survives three tumbles; the fourth bursts it.
+#    You need a little stamina left (MIN_STAMINA_TO_LIFT) to lift a package.
+#  - Tab: put it down on purpose, with the same timing skill check. Hit it and you set it down
 #    gently; miss and it tumbles.
 #  - Every customer served: a notification sends you home. Run out of packages before
 #    everyone's served: a notification tells you to head home and try again later.
@@ -21,6 +24,7 @@ const EXTRA_PACKAGES := 4
 const TRUCK_RANGE := 17.0
 const PICKUP_RANGE := 6.5
 const DELIVER_RANGE := 11.0
+const MIN_STAMINA_TO_LIFT := 0.1   # (a tenth of the bar)
 const BASE_STARS := 30
 const ON_TIME := 45.0          # seconds: full pay up to here...
 const LATE := 150.0            # ...dropping to LATE_PAY by here
@@ -152,9 +156,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB:
 		if player and player.carrying and not _check.is_active() and player.process_mode != Node.PROCESS_MODE_DISABLED:
 			get_viewport().set_input_as_handled()
-			player.input_locked = true
-			_check.start(player.carrying.weight)
-			_play("skill_start", -6.0)
+			_start_check()
 
 
 func _do_action() -> void:
@@ -166,8 +168,16 @@ func _do_action() -> void:
 		_deliver(_action_target)
 
 
+# You need a little breath left to lift a package (otherwise you'd be out of stamina at once).
+func _too_tired() -> bool:
+	if player.stamina < MIN_STAMINA_TO_LIFT:
+		hud.notify("Too tired!", "Catch your breath for a moment before you lift a package.", 2.5)
+		return true
+	return false
+
+
 func _take_package() -> void:
-	if _left <= 0 or player.carrying:
+	if _left <= 0 or player.carrying or _too_tired():
 		return
 	_left -= 1
 	var package := Package.new()
@@ -181,7 +191,7 @@ func _take_package() -> void:
 
 
 func _pick_up(package: Node) -> void:
-	if player.carrying:
+	if player.carrying or _too_tired():
 		return
 	_loose.erase(package)
 	player.hold(package)
@@ -265,9 +275,18 @@ func _burst(package: Node3D) -> void:
 	hud.notify("The package burst!", "It took one tumble too many. Grab another from the truck.", 3.5)
 
 
+# Out of stamina with a package in your hands: the same timing check as pressing Tab.
+# Hit it and you set the package down safely (no damage); miss it and it tumbles.
 func _on_ran_out() -> void:
-	if player.carrying:
-		_drop(true)
+	if player.carrying and not _check.is_active():
+		hud.notify("Out of breath!", "Quick, set it down gently: press Tab, Space or click when the marker is in the green.", 3.0)
+		_start_check()
+
+
+func _start_check() -> void:
+	player.input_locked = true
+	_check.start(player.carrying.weight)
+	_play("skill_start", -6.0)
 
 
 func _on_check_finished(success: bool) -> void:
