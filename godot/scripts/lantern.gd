@@ -15,12 +15,12 @@ const CLIP := Vector3(1.66, 2.85, 0.0)  # where the chain meets the lantern: the
 const STRAP := 0.1                     # gap between the clip and the lantern's ring
 const HALF := -Model.CENTER_Y * Model.SCALE   # ring to the middle of the glass (after scaling)
 const REACH := STRAP + HALF            # clip to the lantern's middle (the swinging mass)
-const GRAVITY := 28.0
+const GRAVITY := 90.0                  # (strong pull down: it hangs calmly and only sways a little)
 const SPRING := 900.0                  # how stiff the strap is (very little stretch)
 const MAX_STRETCH := 0.06              # the strap can never stretch more than this (a hard limit)
-const DAMPING := 2.2                   # how quickly the swinging dies down
-const MAX_UP_ANGLE := 10.0             # it can swing out sideways, but never more than this many degrees above level with the clip
-const MAX_SPEED := 30.0                # (so a sudden jump can't fling it)
+const DAMPING := 7.0                   # swinging dies down quickly
+const MAX_SWING_ANGLE := 55.0         # it never swings out more than this many degrees from hanging straight down
+const MAX_SPEED := 12.0                # (so a sudden jump can't fling it)
 const BODY_RADII := Vector3(2.15, 1.85, 2.15)  # an ellipsoid round his body (model space) it can't enter
 const BODY_CENTER_Y := 1.65
 const HEAD_CENTER := Vector3(0, 4.25, 0)     # ...and his head
@@ -262,27 +262,31 @@ func _physics_process(delta: float) -> void:
 	_clip.global_position = anchor
 
 
-# The lantern can swing out in any direction (forward, sideways, down), but it can't be
-# thrown up above the clip, which is what made it flip upside down and flail. If it would go
-# higher than MAX_UP_ANGLE above level, it is held at that angle and stops rising.
+# The lantern sways gently: it can swing out in any direction (forward, sideways) but never
+# more than MAX_SWING_ANGLE away from hanging straight down, which also means it can't flip up
+# and flail. Past that it is held at the edge and loses its speed, so it settles.
 func _limit_swing(anchor: Vector3) -> void:
 	var to := _pos - anchor
 	var dist := to.length()
 	if dist < 0.001:
 		return
-	var highest := sin(deg_to_rad(MAX_UP_ANGLE))
 	var dir := to / dist
-	if dir.y <= highest:
+	var angle := acos(clampf(-dir.y, -1.0, 1.0))
+	var widest := deg_to_rad(MAX_SWING_ANGLE)
+	if angle <= widest:
 		return
 	var flat := Vector2(dir.x, dir.z)
 	if flat.length() < 0.001:
 		flat = Vector2(1, 0)   # (straight up: choose a side)
-	flat = flat.normalized() * sqrt(1.0 - highest * highest)
-	_pos = anchor + Vector3(flat.x, highest, flat.y) * dist
-	# It stops rising and loses some of its sideways swing, so it settles instead of flailing.
-	_vel.y = minf(_vel.y, 0.0)
-	_vel.x *= 0.85
-	_vel.z *= 0.85
+	flat = flat.normalized()
+	var held := Vector3(flat.x * sin(widest), -cos(widest), flat.y * sin(widest))
+	_pos = anchor + held * dist
+	# Stop it going further out, and take some of the swing out of it.
+	var outward := held.cross(Vector3.UP).cross(held).normalized()   # (away from straight down, along the surface of the cone)
+	var speed_out := _vel.dot(outward)
+	if speed_out > 0.0:
+		_vel -= outward * speed_out
+	_vel *= 0.8
 
 
 # Keep the strap within its limit (no more than MAX_STRETCH longer than REACH).
