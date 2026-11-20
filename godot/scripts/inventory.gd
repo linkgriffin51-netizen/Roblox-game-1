@@ -11,6 +11,7 @@ const CAPACITY := 24
 # Item definitions: id -> {"name", "top", "bottom"} (the glass colours of its gem), "price" (stars).
 const ITEMS := {
 	"lantern": {"name": "Lantern", "top": Color8(200, 255, 205), "bottom": Color8(60, 170, 255), "price": 100},
+	"racket": {"name": "Racket", "top": Color8(200, 250, 255), "bottom": Color8(70, 205, 130), "price": 500},
 }
 
 var wallet: Node   # (set by inventory_ui.gd) what you own is saved in it

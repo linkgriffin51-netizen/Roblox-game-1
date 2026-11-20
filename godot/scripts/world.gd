@@ -20,6 +20,7 @@ const StaminaHud := preload("res://scripts/stamina_hud.gd")
 const CosmeticsUI := preload("res://scripts/cosmetics_ui.gd")
 const Cosmetics := preload("res://scripts/cosmetics.gd")
 const Lantern := preload("res://scripts/lantern.gd")
+const Racket := preload("res://scripts/racket.gd")
 const PerfOverlay := preload("res://scripts/perf_overlay.gd")
 const PauseMenu := preload("res://scripts/pause_menu.gd")
 const DayNight := preload("res://scripts/day_night.gd")
@@ -129,6 +130,14 @@ func _on_menu_finished() -> void:
 	lantern.sfx = _sfx
 	lantern.name = "Lantern"
 	add_child(lantern)
+	# The tennis racket: held in his right hand while its hotbar slot is selected (R swings).
+	var racket := Racket.new()
+	racket.player = _player
+	racket.inventory = inventory_ui.inventory
+	racket.hotbar = inventory_ui.hotbar
+	racket.sfx = _sfx
+	racket.name = "Racket"
+	add_child(racket)
 	# The field and house soundtrack (it only plays while you're in that area).
 	_music = AreaMusic.new()
 	_music.player = _player

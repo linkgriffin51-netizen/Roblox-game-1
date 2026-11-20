@@ -7,12 +7,14 @@ const Glass := preload("res://scripts/glass.gd")
 const Cosmetics := preload("res://scripts/cosmetics.gd")
 const BuddyPreview := preload("res://scripts/buddy_preview.gd")
 const LanternPreview := preload("res://scripts/lantern_preview.gd")
+const RacketPreview := preload("res://scripts/racket_preview.gd")
+const Racket := preload("res://scripts/racket.gd")
 const Lantern := preload("res://scripts/lantern.gd")
 const STAR_SOUND := preload("res://assets/sfx/star_collect.ogg")
 
-const PANEL := Vector2(800, 470)
+const PANEL := Vector2(980, 470)   # (wide enough for the colours and the gear)
 const CARD := Vector2(172, 300)
-const GAP := 22.0
+const GAP := 16.0
 
 var wallet: Node
 var player: Node
@@ -188,8 +190,11 @@ func _entries() -> Array:
 			list.append(c)
 	if _shop:
 		# Gear: the lantern (it goes into your hotbar, where it hangs on your hip).
-		list.append({"id": Lantern.ITEM_ID, "name": "Lantern", "price": Lantern.PRICE, "item": true,
-			"core": Color(0.4, 0.95, 0.55), "edge": Color(0.1, 0.5, 0.9)})
+		list.append({"id": Lantern.ITEM_ID, "name": "Lantern", "price": Lantern.PRICE, "item": true, "preview": "lantern",
+			"hint": "Press F to light it.", "core": Color(0.4, 0.95, 0.55), "edge": Color(0.1, 0.5, 0.9)})
+		# ...and the tennis racket (held in his right hand when its slot is selected; R swings it).
+		list.append({"id": Racket.ITEM_ID, "name": "Racket", "price": Racket.PRICE, "item": true, "preview": "racket",
+			"hint": "Pick its hotbar slot and press R to swing.", "core": Color(0.3, 0.85, 0.95), "edge": Color(0.1, 0.5, 0.9)})
 	return list
 
 
@@ -221,10 +226,10 @@ func _build_card(c: Dictionary, position: Vector2) -> void:
 	})
 	card.pivot_offset = CARD / 2.0
 	if is_item:
-		var lantern_preview := LanternPreview.new()
-		lantern_preview.setup(Vector2i(150, 170))
-		lantern_preview.position = Vector2(11, 8)
-		card.add_child(lantern_preview)
+		var item_preview: SubViewportContainer = RacketPreview.new() if c.get("preview", "") == "racket" else LanternPreview.new()
+		item_preview.setup(Vector2i(150, 170))
+		item_preview.position = Vector2(11, 8)
+		card.add_child(item_preview)
 	else:
 		var preview := BuddyPreview.new()
 		preview.setup(c["core"], c["edge"], Vector2i(150, 170))
@@ -321,7 +326,7 @@ func _on_item_card(c: Dictionary, card: Control) -> void:
 		return
 	wallet.spend(c["price"])
 	wallet.set_flag("own_item_" + c["id"])
-	_say("The %s is yours! Press F to light it." % c["name"].to_lower() if where == "hotbar" else "The %s is in your inventory." % c["name"].to_lower())
+	_say("The %s is yours! %s" % [c["name"].to_lower(), c.get("hint", "")] if where == "hotbar" else "The %s is in your inventory." % c["name"].to_lower())
 	_ting.pitch_scale = 1.0
 	_ting.play()
 	_build_cards()

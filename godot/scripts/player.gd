@@ -55,6 +55,10 @@ const LEAN_KICK_WALK := 3.6             # extra backward push when he stops
 const LEAN_KICK_RUN := 5.0
 const HANDS_BACK_WALK := 0.35           # his hands trail behind a little when walking
 const HANDS_BACK_RUN := 1.9             # ...and slide right back when running
+# Tilting to his right when he swings the racket, then bouncing gently back upright.
+const SIDE_TILT_STIFFNESS := 110.0
+const SIDE_TILT_DAMPING := 8.0           # (a little under critical, so it bounces back softly)
+const SWING_RADIUS := 2.95               # the right hand's distance from his middle, in model units
 const WHOOSH_PATH := "res://assets/sfx/run_water.ogg"
 const WHOOSH_DB := -18.0                # kept quiet
 
@@ -96,6 +100,10 @@ var _walk_amount := 0.0
 var _run_amount := 0.0   # 0 - 1: how much he's running (hands back, leans further)
 var _lean := 0.0         # forward tilt in radians (a spring, so it bounces when he stops)
 var _lean_speed := 0.0
+var racket_phi := 0.0           # where the racket arm is in a swing (radians round his body: 0 = held out at his side)
+var side_tilt_target := 0.0     # radians to lean to his right (racket.gd sets it); he springs there and back
+var _side_tilt := 0.0
+var _side_tilt_speed := 0.0
 var _lean_damping := LEAN_DAMPING_WALK
 var _was_gliding := false
 var _whoosh_player: AudioStreamPlayer
@@ -301,6 +309,14 @@ func _carry_load() -> float:
 
 
 # Which way he's facing (radians; his front is +X turned by this).
+# His right hand (the racket is held in it).
+func right_hand_node() -> Node3D:
+	for part in _parts:
+		if part[5] == "hand" and float(part[6]) < 0.0:
+			return part[0]
+	return null
+
+
 # His model node (front is +X, scaled): things hung on him (the lantern's chain) are children of it.
 func hip_node() -> Node3D:
 	return _model
@@ -440,7 +456,10 @@ func _update_character(delta: float, moving: bool, direction: Vector3) -> void:
 	var crouch_squash := clampf(_height / STAND_HEIGHT, 0.6, 1.0)
 	_model.position.y = 0.0
 	_model.scale = Vector3(MODEL_SCALE * (1.0 + 0.04 * (1.0 - crouch_squash)), MODEL_SCALE * crouch_squash, MODEL_SCALE)
-	_model.rotation.x = 0.0
+	# The sideways tilt to his right (a spring: it overshoots a little and settles back).
+	_side_tilt_speed += (SIDE_TILT_STIFFNESS * (side_tilt_target - _side_tilt) - SIDE_TILT_DAMPING * _side_tilt_speed) * delta
+	_side_tilt += _side_tilt_speed * delta
+	_model.rotation.x = _side_tilt
 	_model.rotation.z = -_lean
 
 	# Holding a package: it sits in front of him.
@@ -462,6 +481,10 @@ func _update_character(delta: float, moving: bool, direction: Vector3) -> void:
 			# His hands trail behind (his back is -X), sliding right back when he runs.
 			offset += Vector3(-trail, 0.1 * _run_amount, 0)
 		var pose := rest + offset
+		if part[5] == "hand" and float(part[6]) < 0.0 and not is_zero_approx(racket_phi):
+			# Swinging the racket: the right hand goes round his body on an arc (front is +X, right is +Z).
+			var arc := Vector3(SWING_RADIUS * sin(racket_phi), 0.0, SWING_RADIUS * cos(racket_phi)) - Vector3(0, 0, SWING_RADIUS)
+			pose += arc
 		if part[5] == "hand" and _carry_amount > 0.0:
 			# Hands round to the front, hugging the package's sides (in model space).
 			var hold := Vector3(ahead / MODEL_SCALE, (CARRY_HEIGHT - 0.2) / MODEL_SCALE + idle, float(part[6]) * -1.0 * (half_width / MODEL_SCALE + 0.55))
