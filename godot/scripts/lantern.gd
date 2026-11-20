@@ -18,6 +18,7 @@ const GRAVITY := 28.0
 const SPRING := 900.0                  # how stiff the strap is (very little stretch)
 const MAX_STRETCH := 0.06              # the strap can never stretch more than this (a hard limit)
 const DAMPING := 2.2                   # how quickly the swinging dies down
+const MAX_UP_ANGLE := 10.0             # it can swing out sideways, but never more than this many degrees above level with the clip
 const MAX_SPEED := 30.0                # (so a sudden jump can't fling it)
 const BODY_RADII := Vector3(2.15, 1.85, 2.15)  # an ellipsoid round his body (model space) it can't enter
 const BODY_CENTER_Y := 1.65
@@ -216,6 +217,7 @@ func _physics_process(delta: float) -> void:
 	for pass_index in 3:
 		_collide(t)
 		_limit_strap(anchor)
+		_limit_swing(anchor)
 	var floor_y: float = player.global_position.y + FLOOR_CLEARANCE
 	if _pos.y < floor_y:
 		_pos.y = floor_y
@@ -230,6 +232,29 @@ func _physics_process(delta: float) -> void:
 	var basis := Basis(x_axis, up, z_axis)
 	global_transform = Transform3D(basis, _pos + up * HALF)
 	_clip.global_position = anchor
+
+
+# The lantern can swing out in any direction (forward, sideways, down), but it can't be
+# thrown up above the clip, which is what made it flip upside down and flail. If it would go
+# higher than MAX_UP_ANGLE above level, it is held at that angle and stops rising.
+func _limit_swing(anchor: Vector3) -> void:
+	var to := _pos - anchor
+	var dist := to.length()
+	if dist < 0.001:
+		return
+	var highest := sin(deg_to_rad(MAX_UP_ANGLE))
+	var dir := to / dist
+	if dir.y <= highest:
+		return
+	var flat := Vector2(dir.x, dir.z)
+	if flat.length() < 0.001:
+		flat = Vector2(1, 0)   # (straight up: choose a side)
+	flat = flat.normalized() * sqrt(1.0 - highest * highest)
+	_pos = anchor + Vector3(flat.x, highest, flat.y) * dist
+	# It stops rising and loses some of its sideways swing, so it settles instead of flailing.
+	_vel.y = minf(_vel.y, 0.0)
+	_vel.x *= 0.85
+	_vel.z *= 0.85
 
 
 # Keep the strap within its limit (no more than MAX_STRETCH longer than REACH).
