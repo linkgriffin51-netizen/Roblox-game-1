@@ -8,8 +8,11 @@ signal finished(success: bool)
 
 const Glass := preload("res://scripts/glass.gd")
 const BAR := Vector2(460, 30)
-const TIME_LIMIT := 3.2
-const SWEEP_SPEED := 1.15     # bar widths per second
+const TIME_LIMIT := 5.0       # slower sweep, so a bit longer to line it up
+const SWEEP_LIGHT := 0.5      # bar widths per second for a feather-light box
+const SWEEP_HEAVY := 0.8      # ...and for a 100 lb one (heavier = faster and a smaller zone)
+const ZONE_LIGHT := 0.32      # green zone as a fraction of the bar
+const ZONE_HEAVY := 0.12
 
 var _panel: ColorRect
 var _bar: ColorRect
@@ -20,6 +23,7 @@ var _title: Label
 var _active := false
 var _pos := 0.0
 var _dir := 1.0
+var _speed := SWEEP_LIGHT
 var _time := 0.0
 var _zone_start := 0.0
 var _zone_width := 0.2
@@ -87,8 +91,10 @@ func start(weight: float) -> void:
 	_time = 0.0
 	_pos = 0.0
 	_dir = 1.0
-	# Heavier = a smaller zone (from about a third of the bar down to a sliver).
-	_zone_width = lerpf(0.3, 0.06, clampf(weight / 100.0, 0.0, 1.0))
+	# Heavier = a smaller zone and a quicker marker (still always doable).
+	var heft := clampf(weight / 100.0, 0.0, 1.0)
+	_zone_width = lerpf(ZONE_LIGHT, ZONE_HEAVY, heft)
+	_speed = lerpf(SWEEP_LIGHT, SWEEP_HEAVY, heft)
 	_zone_start = randf_range(0.25, 0.95 - _zone_width)
 	_zone.position.x = 3.0 + _zone_start * (BAR.x - 6.0)
 	_zone.size.x = _zone_width * (BAR.x - 6.0)
@@ -117,7 +123,7 @@ func _process(delta: float) -> void:
 	if not _active:
 		return
 	_time += delta
-	_pos += _dir * SWEEP_SPEED * delta
+	_pos += _dir * _speed * delta
 	if _pos >= 1.0:
 		_pos = 2.0 - _pos
 		_dir = -1.0
