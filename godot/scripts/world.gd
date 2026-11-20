@@ -21,6 +21,8 @@ const CosmeticsUI := preload("res://scripts/cosmetics_ui.gd")
 const Cosmetics := preload("res://scripts/cosmetics.gd")
 const Lantern := preload("res://scripts/lantern.gd")
 const PerfOverlay := preload("res://scripts/perf_overlay.gd")
+const PauseMenu := preload("res://scripts/pause_menu.gd")
+const PerformanceMode := preload("res://scripts/performance_mode.gd")
 const Truck := preload("res://scripts/truck.gd")
 const Town := preload("res://scripts/town.gd")
 const TravelScreen := preload("res://scripts/travel_screen.gd")
@@ -94,6 +96,16 @@ func _on_menu_finished() -> void:
 	add_child(inventory_ui)
 	# F3 shows or hides a small performance read-out (fps, draw calls, resolution).
 	add_child(PerfOverlay.new())
+	# Esc: the pause menu (resume, performance mode, quit to the desktop). Performance mode
+	# is off unless you switched it on before.
+	PerformanceMode.apply(get_viewport(), PerformanceMode.is_saved_on(wallet))
+	var pause_menu := PauseMenu.new()
+	pause_menu.wallet = wallet
+	pause_menu.player = _player
+	pause_menu.sfx = _sfx
+	pause_menu.world = self
+	pause_menu.name = "PauseMenu"
+	add_child(pause_menu)
 	# The lantern: hangs on your hip while it's in your hotbar (F to light it).
 	var lantern := Lantern.new()
 	lantern.player = _player
