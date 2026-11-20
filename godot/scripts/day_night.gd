@@ -34,6 +34,8 @@ var environment: Environment
 var sky: Sky
 var sky_material: ShaderMaterial
 var sun: DirectionalLight3D
+var music_day: Node     # the hub's day song and night song (area_music.gd): crossfaded with the sky
+var music_night: Node
 
 var time := 0.0             # seconds into the 10 minute cycle (0 = the start of the day)
 var night_amount := 0.0     # 0 = full day ... 1 = full night
@@ -125,6 +127,11 @@ func _apply() -> void:
 			_extra_radiance_frames -= 1
 			if _extra_radiance_frames == 0:
 				sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC
+	# The songs crossfade over the same 30 seconds, with equal power so the music never dips.
+	if music_day:
+		music_day.gain = cos(n * PI / 2.0)
+	if music_night:
+		music_night.gain = sin(n * PI / 2.0)
 	if environment:
 		environment.ambient_light_color = DAY_AMBIENT_COLOR.lerp(NIGHT_AMBIENT_COLOR, n)
 		environment.ambient_light_energy = lerpf(DAY_AMBIENT_ENERGY, NIGHT_AMBIENT_ENERGY, n)

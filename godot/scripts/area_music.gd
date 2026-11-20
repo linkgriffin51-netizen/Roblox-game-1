@@ -11,6 +11,7 @@ var area_half_size := 320.0   # the area: a square this far each way from area_c
 var area_center := Vector3.ZERO
 var player: Node3D
 var active := true            # off while the player is in another area (e.g. the town)
+var gain := 1.0               # 0-1 (amplitude): the day and night songs crossfade with this
 
 var _player: AudioStreamPlayer
 var _level := 0.0             # 0 = silent, 1 = full
@@ -43,5 +44,6 @@ func _process(delta: float) -> void:
 	var target := 1.0 if _inside() else 0.0
 	_level = move_toward(_level, target, delta / FADE_SECONDS)
 	# Fade on a curve that sounds even to the ear.
-	_player.volume_db = lerpf(-60.0, volume_db, sqrt(_level)) if _level > 0.0 else -80.0
-	_player.stream_paused = _level <= 0.0
+	var quiet := _level <= 0.0 or gain <= 0.001
+	_player.volume_db = -80.0 if quiet else lerpf(-60.0, volume_db, sqrt(_level)) + linear_to_db(gain)
+	_player.stream_paused = quiet

@@ -40,6 +40,7 @@ var _hub: Node3D
 var _town: Node3D
 var _hub_truck: Node3D
 var _music: Node
+var _music_night: Node
 var _town_music: Node
 var _in_town := false
 var _sky_material: ShaderMaterial
@@ -132,6 +133,16 @@ func _on_menu_finished() -> void:
 	_music = AreaMusic.new()
 	_music.player = _player
 	add_child(_music)
+	# The night version of the same song: it takes over from the day song as the sky fades
+	# to night (day_night.gd crossfades their `gain`), and it's only for the field and the house too.
+	_music_night = AreaMusic.new()
+	_music_night.stream_path = "res://assets/music/main_area_night.ogg"
+	_music_night.volume_db = -12.5
+	_music_night.gain = 0.0
+	_music_night.player = _player
+	add_child(_music_night)
+	_day_night.music_day = _music
+	_day_night.music_night = _music_night
 	# The town has its own livelier, mall-style soundtrack (only plays while you're there).
 	_town_music = AreaMusic.new()
 	_town_music.stream_path = "res://assets/music/town_area.ogg"
@@ -217,6 +228,8 @@ func _switch_area(to_town: bool) -> void:
 	_player.set_water_depth(0.0)
 	if _music:
 		_music.active = not to_town
+	if _music_night:
+		_music_night.active = not to_town
 	if _town_music:
 		_town_music.active = to_town
 
