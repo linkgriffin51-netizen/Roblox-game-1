@@ -1,13 +1,15 @@
 shader_type spatial;
 // The sofa's water look, painted by maths (no image file, so nothing for Godot to
 // compress): glossy blue water with a net of bright caustic lines, soft white cloud
-// reflections and little star sparkles. It slowly shimmers.
+// reflections and little star sparkles. It is a STILL picture (the pattern is frozen at one
+// moment, `frozen_time`); it no longer shimmers or twinkles.
 
 uniform vec4 deep_color : source_color = vec4(0.04, 0.20, 0.80, 1.0);
 uniform vec4 mid_color : source_color = vec4(0.07, 0.42, 0.95, 1.0);
 uniform vec4 light_color : source_color = vec4(0.45, 0.90, 1.0, 1.0);
 uniform float tile = 2.1;        // pattern size (bigger = finer)
-uniform float shimmer = 0.06;     // how fast the water moves
+uniform float shimmer = 0.06;     // (scales the frozen moment into the pattern's position)
+uniform float frozen_time = 20.0; // the moment of the water that is shown, held still
 uniform float cloud_amount = 0.6;
 uniform float sparkle_amount = 0.11;
 
@@ -73,7 +75,7 @@ float sparkles(vec3 p, float t) {
 }
 
 void fragment() {
-	float t = TIME * shimmer;
+	float t = frozen_time * shimmer;
 	vec3 p = obj_pos * tile;
 
 	// Depth of colour: darker pools and lighter swells.
@@ -89,7 +91,7 @@ void fragment() {
 	float cloud = smoothstep(0.55, 0.78, cloud_noise) * cloud_amount;
 	col = mix(col, vec3(0.93, 0.97, 1.0), cloud);
 
-	float spark = sparkles(p, TIME) * (1.0 - cloud * 0.5);
+	float spark = sparkles(p, frozen_time) * (1.0 - cloud * 0.5);
 	col += vec3(1.0) * spark;
 
 	ALBEDO = col * 0.85;
