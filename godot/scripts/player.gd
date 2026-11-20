@@ -28,6 +28,12 @@ const STAND_HEIGHT := 5.0
 const CROUCH_HEIGHT := 3.8
 const RADIUS := 1.0
 const MOUSE_SENSITIVITY := 0.005
+# Two fingers gliding on a laptop trackpad (a "pan gesture") also turns the camera, the same
+# as dragging with the mouse. On a Mac, Godot reports fingers-moved as -0.03 x pixels, so this
+# turns it back into pixels. Raise TRACKPAD_SPEED for a faster camera, or make it negative
+# to flip the direction.
+const TRACKPAD_SPEED := 1.0
+const TRACKPAD_PIXELS_PER_UNIT := 1.0 / 0.03
 const FIELD_OF_VIEW := 70.0
 const CAMERA_DISTANCE := 12.0    # how far behind the character the camera sits
 const CAMERA_FOCUS := 4.0        # the camera looks at this height above his feet
@@ -81,6 +87,9 @@ var _height := STAND_HEIGHT
 var _yaw := PI           # which way the camera looks (PI = toward +Z, like the old start)
 var _pitch := deg_to_rad(18.0)
 var _pressing := false   # left mouse button held
+var _pan_frame := -1       # (the last trackpad gesture: its frame and size, to skip Godot's duplicate)
+var _pan_delta := Vector2.ZERO
+var _pan_was_copy := false
 var _dragged := 0.0      # how far the mouse has moved since the press
 var _walk_amount := 0.0
 var _run_amount := 0.0   # 0 - 1: how much he's running (hands back, leans further)
@@ -209,6 +218,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		_dragged += event.relative.length()
 		_yaw -= event.relative.x * MOUSE_SENSITIVITY
 		_pitch = clampf(_pitch + event.relative.y * MOUSE_SENSITIVITY, PITCH_MIN, PITCH_MAX)
+	elif event is InputEventPanGesture:
+		# Two fingers on the trackpad: the same as dragging (fingers right = drag right).
+		# (Godot hands each pan gesture to the game twice, back to back in the same frame,
+		# so the second copy is skipped, or the camera would turn twice as far.)
+		var frame := Engine.get_process_frames()
+		if not _pan_was_copy and frame == _pan_frame and event.delta == _pan_delta:
+			_pan_was_copy = true
+			return
+		_pan_was_copy = false
+		_pan_frame = frame
+		_pan_delta = event.delta
+		var pixels: Vector2 = -event.delta * TRACKPAD_PIXELS_PER_UNIT * TRACKPAD_SPEED
+		_yaw -= pixels.x * MOUSE_SENSITIVITY
+		_pitch = clampf(_pitch + pixels.y * MOUSE_SENSITIVITY, PITCH_MIN, PITCH_MAX)
 	elif event.is_action_pressed("crouch"):
 		crouched = not crouched
 
