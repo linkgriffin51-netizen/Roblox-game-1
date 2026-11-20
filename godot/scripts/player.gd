@@ -277,6 +277,11 @@ func _carry_load() -> float:
 
 
 # Which way he's facing (radians; his front is +X turned by this).
+# His model node (front is +X, scaled): things hung on him (the lantern's chain) are children of it.
+func hip_node() -> Node3D:
+	return _model
+
+
 # His model's transform (front is +X, scaled): used to hang things on him (the lantern).
 func hip_transform() -> Transform3D:
 	return _model.global_transform

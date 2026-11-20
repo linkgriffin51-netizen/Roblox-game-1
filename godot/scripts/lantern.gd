@@ -1,15 +1,16 @@
 extends Node3D
-# The lantern on the player's hip. It is "equipped" while it is in the hotbar (any slot):
-# it hangs from his right hip on a short strap and swings on its own little physics (a
-# spring-pendulum that lags behind him, swings when he turns, bounces when he jumps or
-# stops, and can't go through his body or the ground). Press F to turn it on or off.
+# The lantern as a necklace. It is "equipped" while it is in the hotbar (any slot): it
+# dangles on the front of his chest from a green chain round his neck, and swings on its
+# own little physics (a stiff spring-pendulum that lags behind him, swings when he turns,
+# bounces when he stops, and can't go through his body, head, hands or the ground).
+# Press F to turn it on or off.
 # The light is blue and reaches about 5 studs (about 5 feet).
 
 const Model := preload("res://scripts/lantern_model.gd")
 const ITEM_ID := "lantern"
 const PRICE := 100
 
-const HIP := Vector3(-0.4, 1.25, 1.95)   # where it clips on, in his model space (his right hip)
+const CLIP := Vector3(1.66, 2.85, 0.0)  # where the chain meets the lantern: the front of his chest, in his model space
 const STRAP := 0.1                     # gap between the clip and the lantern's ring
 const HALF := -Model.CENTER_Y * Model.SCALE   # ring to the middle of the glass (after scaling)
 const REACH := STRAP + HALF            # clip to the lantern's middle (the swinging mass)
@@ -18,7 +19,7 @@ const SPRING := 900.0                  # how stiff the strap is (very little str
 const MAX_STRETCH := 0.06              # the strap can never stretch more than this (a hard limit)
 const DAMPING := 2.2                   # how quickly the swinging dies down
 const MAX_SPEED := 30.0                # (so a sudden jump can't fling it)
-const BODY_RADII := Vector3(2.2, 1.9, 2.2)   # an ellipsoid round his body (model space) it can't enter
+const BODY_RADII := Vector3(2.15, 1.85, 2.15)  # an ellipsoid round his body (model space) it can't enter
 const BODY_CENTER_Y := 1.65
 const HEAD_CENTER := Vector3(0, 4.25, 0)     # ...and his head
 const HEAD_RADIUS := 1.5
@@ -31,6 +32,7 @@ var sfx: Node
 
 var _model: Node3D
 var _clip: MeshInstance3D
+var _chain: Node3D   # the chain round his neck (a child of his model, so it moves with him)
 var _pos := Vector3.ZERO
 var _vel := Vector3.ZERO
 var _equipped := false
@@ -52,11 +54,65 @@ func _ready() -> void:
 	green.roughness = 0.12
 	_clip.material_override = green
 	add_child(_clip)
+	_build_chain()
 	_build_hint()
 	visible = false
 	set_physics_process(false)
 	inventory.changed.connect(_on_inventory_changed)
 	_on_inventory_changed()
+
+
+# The chain: little green links that follow the curve of his body from behind each
+# shoulder, over it and down to the clip on his chest (built in his model space).
+func _build_chain() -> void:
+	_chain = Node3D.new()
+	_chain.visible = false
+	player.hip_node().add_child(_chain)
+	var green := StandardMaterial3D.new()
+	green.albedo_color = Color(0.2, 0.9, 0.35)
+	green.roughness = 0.12
+	green.metallic = 0.2
+	green.emission_enabled = true
+	green.emission = Color(0.05, 0.55, 0.15)
+	green.emission_energy_multiplier = 0.5
+	for side in [-1.0, 1.0]:
+		var previous := Vector3.ZERO
+		var first := true
+		for i in 11:
+			var k := float(i) / 10.0
+			var angle: float = lerpf(deg_to_rad(125.0), 0.0, k)   # round the body from behind the shoulder to the front
+			var y := lerpf(3.1, CLIP.y, k)
+			var ny := (y - BODY_CENTER_Y) / 1.65
+			var radius := 1.95 * sqrt(maxf(1.0 - ny * ny, 0.0)) * 1.05
+			var point := Vector3(radius * cos(angle), y, side * radius * sin(angle))
+			if i == 10:
+				point = CLIP   # (it ends exactly on the clip)
+			if not first:
+				_link(previous, point, green)
+			previous = point
+			first = false
+
+
+# One piece of chain between two points (model space).
+func _link(a: Vector3, b: Vector3, material: Material) -> void:
+	var length := (b - a).length()
+	if length < 0.001:
+		return
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.05
+	mesh.bottom_radius = 0.05
+	mesh.height = length
+	mesh.radial_segments = 6
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var y_axis := (b - a).normalized()
+	var helper := Vector3.UP if absf(y_axis.y) < 0.95 else Vector3.RIGHT
+	var x_axis := helper.cross(y_axis).normalized()
+	var z_axis := x_axis.cross(y_axis).normalized()
+	instance.transform = Transform3D(Basis(x_axis, y_axis, -z_axis), (a + b) / 2.0)
+	_chain.add_child(instance)
 
 
 func _build_hint() -> void:
@@ -96,6 +152,7 @@ func _on_inventory_changed() -> void:
 		return
 	_equipped = now
 	visible = now
+	_chain.visible = now
 	set_physics_process(now)
 	if now:
 		_reset()
@@ -106,7 +163,7 @@ func _on_inventory_changed() -> void:
 
 # Start hanging still from the clip.
 func _reset() -> void:
-	var anchor: Vector3 = player.hip_transform() * HIP
+	var anchor: Vector3 = player.hip_transform() * CLIP
 	_pos = anchor + Vector3(0, -REACH, 0)
 	_vel = Vector3.ZERO
 
@@ -140,7 +197,7 @@ func toggle() -> void:
 
 func _physics_process(delta: float) -> void:
 	var t: Transform3D = player.hip_transform()
-	var anchor: Vector3 = t * HIP
+	var anchor: Vector3 = t * CLIP
 	var to := _pos - anchor
 	if to.length() > 6.0:   # he teleported (drove to town, respawned): hang from him again
 		_reset()
@@ -190,7 +247,7 @@ func _limit_strap(anchor: Vector3) -> void:
 # Push the lantern out of his body, head and hands. It's tested at its middle, near the top
 # and near the bottom, so no part of the glass goes inside him.
 func _collide(t: Transform3D) -> void:
-	var axis := (_pos - (t * HIP)).normalized()   # from the clip down the lantern
+	var axis := (_pos - (t * CLIP)).normalized()   # from the clip down the lantern
 	var inverse := t.affine_inverse()
 	var worst := Vector3.ZERO
 	for offset in [0.0, -HALF * 0.8, HALF * 0.8]:
