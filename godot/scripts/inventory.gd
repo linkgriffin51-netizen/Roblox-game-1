@@ -8,9 +8,12 @@ signal changed
 const HOTBAR_SLOTS := 6
 const CAPACITY := 24
 
-# Item definitions: id -> {"name", "top", "bottom"} (the glass colours of its gem).
-# Empty for now: a fresh start for items and abilities.
-const ITEMS := {}
+# Item definitions: id -> {"name", "top", "bottom"} (the glass colours of its gem), "price" (stars).
+const ITEMS := {
+	"lantern": {"name": "Lantern", "top": Color8(200, 255, 205), "bottom": Color8(60, 170, 255), "price": 100},
+}
+
+var wallet: Node   # (set by inventory_ui.gd) what you own is saved in it
 
 var hotbar: Array = []
 var stored: Array = []
@@ -24,6 +27,49 @@ func _init() -> void:
 
 func info(id: String) -> Dictionary:
 	return ITEMS.get(id, {})
+
+
+# Do you own one (in the hotbar or in the inventory)?
+func has_item(id: String) -> bool:
+	return hotbar.has(id) or stored.has(id)
+
+
+# A new item goes to the first empty hotbar slot (so it's equipped at once), or else the
+# inventory. Returns "hotbar", "inventory", or "full".
+func add_item(id: String) -> String:
+	var slot := hotbar.find("")
+	if slot != -1:
+		hotbar[slot] = id
+		changed.emit()
+		return "hotbar"
+	if stored.size() < CAPACITY:
+		stored.append(id)
+		changed.emit()
+		return "inventory"
+	return "full"
+
+
+# What you own is saved with the wallet, so it's still there next time.
+func load_saved() -> void:
+	if wallet == null:
+		return
+	var saved_hotbar: Array = wallet.get_value("hotbar", [])
+	var saved_stored: Array = wallet.get_value("stored", [])
+	for i in HOTBAR_SLOTS:
+		var id: String = str(saved_hotbar[i]) if i < saved_hotbar.size() else ""
+		hotbar[i] = id if ITEMS.has(id) else ""
+	stored = []
+	for id in saved_stored:
+		if ITEMS.has(str(id)) and stored.size() < CAPACITY:
+			stored.append(str(id))
+	changed.emit()
+	changed.connect(_save)
+
+
+func _save() -> void:
+	if wallet:
+		wallet.set_value("hotbar", hotbar.duplicate())
+		wallet.set_value("stored", stored.duplicate())
 
 
 # Moves an inventory item into the first empty hotbar slot. False if it's full.

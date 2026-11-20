@@ -19,6 +19,7 @@ const StarHud := preload("res://scripts/star_hud.gd")
 const StaminaHud := preload("res://scripts/stamina_hud.gd")
 const CosmeticsUI := preload("res://scripts/cosmetics_ui.gd")
 const Cosmetics := preload("res://scripts/cosmetics.gd")
+const Lantern := preload("res://scripts/lantern.gd")
 const Truck := preload("res://scripts/truck.gd")
 const Town := preload("res://scripts/town.gd")
 const TravelScreen := preload("res://scripts/travel_screen.gd")
@@ -88,7 +89,15 @@ func _on_menu_finished() -> void:
 	var inventory_ui := InventoryUI.new()
 	inventory_ui.player = _player
 	inventory_ui.sfx = _sfx
+	inventory_ui.wallet = wallet
 	add_child(inventory_ui)
+	# The lantern: hangs on your hip while it's in your hotbar (F to light it).
+	var lantern := Lantern.new()
+	lantern.player = _player
+	lantern.inventory = inventory_ui.inventory
+	lantern.sfx = _sfx
+	lantern.name = "Lantern"
+	add_child(lantern)
 	# The field and house soundtrack (it only plays while you're in that area).
 	_music = AreaMusic.new()
 	_music.player = _player
@@ -104,6 +113,7 @@ func _on_menu_finished() -> void:
 	cosmetics.wallet = wallet
 	cosmetics.player = _player
 	cosmetics.sfx = _sfx
+	cosmetics.inventory = inventory_ui.inventory
 	add_child(cosmetics)
 	_buddy.shop_requested.connect(cosmetics.open_shop)
 	# Your stamina, bottom left.

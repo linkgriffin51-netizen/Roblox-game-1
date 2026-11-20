@@ -277,6 +277,11 @@ func _carry_load() -> float:
 
 
 # Which way he's facing (radians; his front is +X turned by this).
+# His model's transform (front is +X, scaled): used to hang things on him (the lantern).
+func hip_transform() -> Transform3D:
+	return _model.global_transform
+
+
 func facing() -> float:
 	return _facing
 

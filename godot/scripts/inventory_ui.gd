@@ -11,6 +11,7 @@ const BLUR_SHADER := preload("res://shaders/bokeh_blur.gdshader")
 
 var player: Node  # told to stop moving while the orb is open
 var sfx: Node  # interface sounds (set by world.gd)
+var wallet: Node  # saves what you own (set by world.gd)
 
 var inventory: Node
 var hotbar: CanvasLayer
@@ -24,7 +25,9 @@ var _hint_tween: Tween
 
 func _ready() -> void:
 	inventory = Inventory.new()
+	inventory.wallet = wallet
 	add_child(inventory)
+	inventory.load_saved()
 
 	# Blurred backdrop, then the orb on top of it.
 	var blur_layer := CanvasLayer.new()

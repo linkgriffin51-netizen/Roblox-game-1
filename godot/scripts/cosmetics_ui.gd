@@ -6,6 +6,8 @@ extends CanvasLayer
 const Glass := preload("res://scripts/glass.gd")
 const Cosmetics := preload("res://scripts/cosmetics.gd")
 const BuddyPreview := preload("res://scripts/buddy_preview.gd")
+const LanternPreview := preload("res://scripts/lantern_preview.gd")
+const Lantern := preload("res://scripts/lantern.gd")
 const STAR_SOUND := preload("res://assets/sfx/star_collect.ogg")
 
 const PANEL := Vector2(800, 470)
@@ -14,6 +16,7 @@ const GAP := 22.0
 
 var wallet: Node
 var player: Node
+var inventory: Node   # (the lantern is bought into it)
 var sfx: Node
 
 var _root: Control
@@ -144,7 +147,7 @@ func _show(shop: bool) -> void:
 	if player:
 		player.set_active(false)
 	_title.text = "Buddy's Shop" if shop else "My Wardrobe"
-	_subtitle.text = "Body colors - tap one to buy it" if shop else "Body colors - tap one to wear it"
+	_subtitle.text = "Colors and gear - tap one to buy it" if shop else "Body colors - tap one to wear it"
 	_message.modulate.a = 0.0
 	_build_cards()
 	_root.visible = true
@@ -183,7 +186,18 @@ func _entries() -> Array:
 				list.append(c)
 		elif Cosmetics.owns(wallet, c["id"]):
 			list.append(c)
+	if _shop:
+		# Gear: the lantern (it goes into your hotbar, where it hangs on your hip).
+		list.append({"id": Lantern.ITEM_ID, "name": "Lantern", "price": Lantern.PRICE, "item": true,
+			"core": Color(0.4, 0.95, 0.55), "edge": Color(0.1, 0.5, 0.9)})
 	return list
+
+
+func _find(id: String) -> Dictionary:
+	for c in _entries():
+		if c["id"] == id:
+			return c
+	return Cosmetics.get_color(id)
 
 
 func _build_cards() -> void:
@@ -199,16 +213,23 @@ func _build_cards() -> void:
 
 func _build_card(c: Dictionary, position: Vector2) -> void:
 	var id: String = c["id"]
-	var owned := Cosmetics.owns(wallet, id)
-	var worn := Cosmetics.equipped(wallet) == id
+	var is_item: bool = c.get("item", false)
+	var owned: bool = (inventory != null and inventory.has_item(id)) if is_item else Cosmetics.owns(wallet, id)
+	var worn := (not is_item) and Cosmetics.equipped(wallet) == id
 	var card := Glass.panel(_cards, CARD, position, {
 		"top": Color8(255, 255, 255), "bottom": (c["core"] as Color).lerp(Color.WHITE, 0.4), "opacity": 0.5, "radius": 26,
 	})
 	card.pivot_offset = CARD / 2.0
-	var preview := BuddyPreview.new()
-	preview.setup(c["core"], c["edge"], Vector2i(150, 170))
-	preview.position = Vector2(11, 8)
-	card.add_child(preview)
+	if is_item:
+		var lantern_preview := LanternPreview.new()
+		lantern_preview.setup(Vector2i(150, 170))
+		lantern_preview.position = Vector2(11, 8)
+		card.add_child(lantern_preview)
+	else:
+		var preview := BuddyPreview.new()
+		preview.setup(c["core"], c["edge"], Vector2i(150, 170))
+		preview.position = Vector2(11, 8)
+		card.add_child(preview)
 	_label(card, c["name"], 26, Vector2(0, 184), Vector2(CARD.x, 36))
 
 	# The pill at the bottom: the price, or what state it's in.
@@ -255,7 +276,10 @@ func _pill(parent: Control, position: Vector2, extent: Vector2, top: Color, bott
 
 
 func _on_card(id: String, card: Control) -> void:
-	var c := Cosmetics.get_color(id)
+	var c := _find(id)
+	if c.get("item", false):
+		_on_item_card(c, card)
+		return
 	if Cosmetics.owns(wallet, id):
 		if _shop:
 			_say("You already have %s" % c["name"])
@@ -277,6 +301,30 @@ func _on_card(id: String, card: Control) -> void:
 	_say("%s is yours!" % c["name"])
 	_ting.pitch_scale = 1.0
 	_ting.play()
+
+
+func _on_item_card(c: Dictionary, card: Control) -> void:
+	if inventory.has_item(c["id"]):
+		_say("You already have the %s" % c["name"].to_lower())
+		_ting_sound(0.6)
+		return
+	if not wallet.can_afford(c["price"]):
+		_say("You need %d stars for that" % c["price"])
+		_ting_sound(0.55)
+		_shake(card)
+		return
+	var where: String = inventory.add_item(c["id"])
+	if where == "full":
+		_say("Your hotbar and inventory are full")
+		_ting_sound(0.55)
+		_shake(card)
+		return
+	wallet.spend(c["price"])
+	wallet.set_flag("own_item_" + c["id"])
+	_say("The %s is yours! Press F to light it." % c["name"].to_lower() if where == "hotbar" else "The %s is in your inventory." % c["name"].to_lower())
+	_ting.pitch_scale = 1.0
+	_ting.play()
+	_build_cards()
 
 
 func _wear(id: String) -> void:
