@@ -41,9 +41,13 @@ func _process(delta: float) -> void:
 	_wait = 0.4
 	var fps := Engine.get_frames_per_second()
 	var window := DisplayServer.window_get_size()
-	_label.text = "%d fps  (%.1f ms)\n%d draw calls, %dk triangles, %d objects\ndrawn at %d x %d pixels" % [
+	var clock := ""
+	var day_night := get_parent().get_node_or_null("DayNight")
+	if day_night:
+		clock = "\ntime of day: " + day_night.describe() + "   (F4 skips to the next fade)"
+	_label.text = "%d fps  (%.1f ms)\n%d draw calls, %dk triangles, %d objects\ndrawn at %d x %d pixels%s" % [
 		fps, 1000.0 / maxf(fps, 1.0),
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0),
 		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
-		window.x, window.y]
+		window.x, window.y, clock]

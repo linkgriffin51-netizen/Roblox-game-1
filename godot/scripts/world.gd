@@ -22,6 +22,7 @@ const Cosmetics := preload("res://scripts/cosmetics.gd")
 const Lantern := preload("res://scripts/lantern.gd")
 const PerfOverlay := preload("res://scripts/perf_overlay.gd")
 const PauseMenu := preload("res://scripts/pause_menu.gd")
+const DayNight := preload("res://scripts/day_night.gd")
 const PerformanceMode := preload("res://scripts/performance_mode.gd")
 const Truck := preload("res://scripts/truck.gd")
 const Town := preload("res://scripts/town.gd")
@@ -41,10 +42,16 @@ var _hub_truck: Node3D
 var _music: Node
 var _town_music: Node
 var _in_town := false
+var _sky_material: ShaderMaterial
+var _sky: Sky
+var _environment: Environment
+var _sun: DirectionalLight3D
+var _day_night: Node
 var _travelling := false
 
 
 func _ready() -> void:
+	DayNight.ensure_globals()
 	_add_environment()
 	wallet = Wallet.new()
 	wallet.name = "Wallet"
@@ -94,6 +101,14 @@ func _on_menu_finished() -> void:
 	inventory_ui.sfx = _sfx
 	inventory_ui.wallet = wallet
 	add_child(inventory_ui)
+	# The day-night cycle (5 minutes of day, 5 of night, with 30 second fades): it starts now.
+	_day_night = DayNight.new()
+	_day_night.name = "DayNight"
+	_day_night.environment = _environment
+	_day_night.sky = _sky
+	_day_night.sky_material = _sky_material
+	_day_night.sun = _sun
+	add_child(_day_night)
 	# F3 shows or hides a small performance read-out (fps, draw calls, resolution).
 	add_child(PerfOverlay.new())
 	# Esc: the pause menu (resume, performance mode, quit to the desktop). Performance mode
@@ -214,6 +229,8 @@ func _physics_process(_delta: float) -> void:
 # The painted sky (see assets/source/sky/): a 360 degree panorama made from the artwork,
 # with the rest of the sky filled in the same style.
 const SKY_PATH := "res://assets/sky/sky_panorama.jpg"
+const NIGHT_SKY_PATH := "res://assets/sky/sky_panorama_night.jpg"
+const SKY_SHADER := preload("res://shaders/day_night_sky.gdshader")
 const SKY_YAW_DEG := 0.0  # turns the painted sky round so the painting is straight ahead
 # Direction from the player to the sun painted in the sky (so shadows fall away from it).
 const SUN_DIRECTION := Vector3(0.613, 0.4916, 0.6185)
@@ -221,12 +238,17 @@ const SUN_DIRECTION := Vector3(0.613, 0.4916, 0.6185)
 
 func _make_sky() -> Sky:
 	var sky := Sky.new()
-	if ResourceLoader.exists(SKY_PATH):
-		var texture := load(SKY_PATH) as Texture2D
-		if texture != null:
-			var painted := PanoramaSkyMaterial.new()
-			painted.panorama = texture
-			sky.sky_material = painted
+	if ResourceLoader.exists(SKY_PATH) and ResourceLoader.exists(NIGHT_SKY_PATH):
+		var day := load(SKY_PATH) as Texture2D
+		var night := load(NIGHT_SKY_PATH) as Texture2D
+		if day != null and night != null:
+			# The day and night panoramas, faded into each other by day_night.gd.
+			_sky_material = ShaderMaterial.new()
+			_sky_material.shader = SKY_SHADER
+			_sky_material.set_shader_parameter("day_sky", day)
+			_sky_material.set_shader_parameter("night_sky", night)
+			_sky_material.set_shader_parameter("night", 0.0)
+			sky.sky_material = _sky_material
 			sky.radiance_size = Sky.RADIANCE_SIZE_32  # the sky only needs to be looked at, not to light things
 			return sky
 	# No painting found: a plain soft blue sky.
@@ -242,7 +264,9 @@ func _make_sky() -> Sky:
 func _add_environment() -> void:
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
-	environment.sky = _make_sky()
+	_sky = _make_sky()
+	environment.sky = _sky
+	_environment = environment
 	environment.sky_rotation = Vector3(0, deg_to_rad(SKY_YAW_DEG), 0)
 	# Soft even light from every side (not taken from the painting, so the platform keeps its colour).
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -256,5 +280,6 @@ func _add_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.light_energy = 0.9  # the painted sun is lower than the old one, so a little stronger
 	sun.shadow_enabled = true
+	_sun = sun
 	add_child(sun)
 	sun.look_at_from_position(Vector3.ZERO, -SUN_DIRECTION)

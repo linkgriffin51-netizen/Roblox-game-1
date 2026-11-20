@@ -35,6 +35,8 @@ fi
 imgs=$(find godot -path godot/.godot -prune -o -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.tga' -o -iname '*.bmp' -o -iname '*.exr' -o -iname '*.hdr' -o -iname '*.svg' \) -print)
 # Approved by the user: the painted sky panorama (JPEG, imported lossless).
 imgs=$(echo "$imgs" | grep -v '^godot/assets/sky/sky_panorama.jpg$')
+# Approved by the user: the night sky panorama (built from the user's painted night sky).
+imgs=$(echo "$imgs" | grep -v '^godot/assets/sky/sky_panorama_night.jpg$')
 # Approved by the user: the main-menu desktop picture, cut into a background plate, a
 # foreground (hills and water) and drifting cloud sprites (assets/source/menu_bg/).
 imgs=$(echo "$imgs" | grep -v -E '^godot/assets/menu/(plate\.jpg|foreground\.png|cloud_[0-9]+\.png)$')

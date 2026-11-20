@@ -34,6 +34,7 @@ func setup(core: Color, edge: Color, window: Vector2i) -> void:
 	_material.shader = BUDDY_SHADER
 	_material.set_shader_parameter("core_color", core)
 	_material.set_shader_parameter("edge_color", edge)
+	_material.set_shader_parameter("night_response", 0.0)   # (the shop cards stay bright at night)
 	_pivot = Node3D.new()
 	viewport.add_child(_pivot)
 	var camera := Camera3D.new()
