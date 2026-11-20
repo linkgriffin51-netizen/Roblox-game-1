@@ -29,7 +29,6 @@ func setup(window: Vector2i) -> void:
 	_pivot = Node3D.new()
 	viewport.add_child(_pivot)
 	var model := Model.new()
-	model.with_light = false
 	model.lit = true
 	_pivot.add_child(model)
 	model.position = Vector3(0, 0.55, 0)   # (centres the hanging lantern in the window)

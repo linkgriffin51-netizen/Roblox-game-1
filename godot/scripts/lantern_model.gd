@@ -3,7 +3,9 @@ extends Node3D
 # and a blue glowing core. Hangs down from its origin (the clip ring). Frutiger Aero:
 # translucent glass, bubbly gloss, green and blue.
 #   lantern.lit = true  ->  the core glows and the blue light comes on (it fades in/out).
-# Used by lantern.gd (on the hip) and by the shop card (with_light = false).
+# Used by lantern.gd (the necklace) and by the shop card. The model only GLOWS; the light that
+# lights up the ground is a steady aura round the player, made by lantern.gd (it doesn't swing
+# with the lantern).
 
 const SCALE := 0.55               # the model is built big, then shrunk to hang at his hip
 const LIGHT_COLOR := Color(0.3, 0.58, 1.0)
@@ -12,14 +14,13 @@ const LIGHT_RANGE := 5.5          # studs: about 5 feet (he's about 5 studs tall
 const CENTER_Y := -0.92           # the glass body's middle, below the clip ring
 
 var lit := false
-var with_light := true            # false for the little shop preview
 
 var _glow := 0.0
 var _time := randf() * 6.0
 var _core_material: StandardMaterial3D
 var _halo_material: StandardMaterial3D
 var _flare_material: StandardMaterial3D
-var _light: OmniLight3D
+var _flicker := 1.0
 
 
 func _ready() -> void:
@@ -117,16 +118,6 @@ func _ready() -> void:
 	quad.size = Vector2(3.4, 3.4)
 	_add(visual, quad, _flare_material, Vector3(0, CENTER_Y, 0))
 
-	if with_light:
-		_light = OmniLight3D.new()
-		_light.light_color = LIGHT_COLOR
-		_light.omni_range = LIGHT_RANGE
-		_light.omni_attenuation = 1.0
-		_light.light_energy = 0.0
-		_light.shadow_enabled = false
-		_light.visible = false
-		_light.position = Vector3(0, CENTER_Y * SCALE, 0)
-		add_child(_light)
 	_apply()
 
 
@@ -146,6 +137,15 @@ func _process(delta: float) -> void:
 	_apply()
 
 
+# How much of its light is on (0-1, it fades in and out) and the tiny flicker, for the aura.
+func glow() -> float:
+	return _glow
+
+
+func flicker() -> float:
+	return _flicker
+
+
 func _apply() -> void:
 	if _core_material == null:
 		return
@@ -154,6 +154,4 @@ func _apply() -> void:
 	_core_material.emission_energy_multiplier = lerpf(0.12, 3.2, _glow) * flicker
 	_halo_material.albedo_color.a = 0.22 * _glow * flicker
 	_flare_material.albedo_color.a = 0.5 * _glow * flicker
-	if _light:
-		_light.visible = _glow > 0.01
-		_light.light_energy = LIGHT_ENERGY * _glow * flicker
+	_flicker = flicker

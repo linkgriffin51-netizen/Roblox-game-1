@@ -9,6 +9,7 @@ extends Node3D
 const Model := preload("res://scripts/lantern_model.gd")
 const ITEM_ID := "lantern"
 const PRICE := 100
+const AURA_HEIGHT := 2.2               # the aura of light sits this high above his feet
 
 const CLIP := Vector3(1.66, 2.85, 0.0)  # where the chain meets the lantern: the front of his chest, in his model space
 const STRAP := 0.1                     # gap between the clip and the lantern's ring
@@ -32,6 +33,7 @@ var inventory: Node
 var sfx: Node
 
 var _model: Node3D
+var _aura: OmniLight3D   # the steady glow of light round the player (not tied to where the lantern swings)
 var _clip: MeshInstance3D
 var _chain: Node3D   # the chain round his neck (a child of his model, so it moves with him)
 var _pos := Vector3.ZERO
@@ -56,6 +58,7 @@ func _ready() -> void:
 	_clip.material_override = green
 	add_child(_clip)
 	_build_chain()
+	_build_aura()
 	_build_hint()
 	visible = false
 	set_physics_process(false)
@@ -114,6 +117,29 @@ func _link(a: Vector3, b: Vector3, material: Material) -> void:
 	var z_axis := x_axis.cross(y_axis).normalized()
 	instance.transform = Transform3D(Basis(x_axis, y_axis, -z_axis), (a + b) / 2.0)
 	_chain.add_child(instance)
+
+
+# The light is an aura round the player, as long as the lantern is on: a blue light that
+# stays with him (at about chest height) no matter how the lantern swings.
+func _build_aura() -> void:
+	_aura = OmniLight3D.new()
+	_aura.top_level = true   # (it follows the player, not the swinging lantern it is a child of)
+	_aura.light_color = Model.LIGHT_COLOR
+	_aura.omni_range = Model.LIGHT_RANGE
+	_aura.omni_attenuation = 1.0
+	_aura.light_energy = 0.0
+	_aura.shadow_enabled = false
+	_aura.visible = false
+	add_child(_aura)
+
+
+func _process(_delta: float) -> void:
+	if _aura == null or player == null:
+		return
+	var glow: float = _model.glow()
+	_aura.visible = _equipped and glow > 0.01
+	if _aura.visible:
+		_aura.light_energy = Model.LIGHT_ENERGY * glow * _model.flicker()
 
 
 func _build_hint() -> void:
@@ -197,6 +223,8 @@ func toggle() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# The aura stays with the player (moved in the same physics step as he is, so it never lags).
+	_aura.global_position = player.global_position + Vector3(0, AURA_HEIGHT, 0)
 	var t: Transform3D = player.hip_transform()
 	var anchor: Vector3 = t * CLIP
 	var to := _pos - anchor
