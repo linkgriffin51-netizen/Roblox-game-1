@@ -29,6 +29,7 @@ func setup(pounds: int, tint: Color, clock: float) -> void:
 
 
 func _ready() -> void:
+	add_to_group("packages")
 	mass = 1.0 + weight * 0.05
 	var physics := PhysicsMaterial.new()
 	physics.bounce = 0.25

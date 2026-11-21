@@ -100,6 +100,7 @@ var _walk_amount := 0.0
 var _run_amount := 0.0   # 0 - 1: how much he's running (hands back, leans further)
 var _lean := 0.0         # forward tilt in radians (a spring, so it bounces when he stops)
 var _lean_speed := 0.0
+var _right_pressing := false
 var racket_phi := 0.0           # where the racket arm is in a swing (radians round his body: 0 = held out at his side)
 var side_tilt_target := 0.0     # radians to lean to his right (racket.gd sets it); he springs there and back
 var _side_tilt := 0.0
@@ -223,7 +224,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pressing = false
 			if _dragged < CLICK_DRAG_LIMIT:
 				clicked.emit(event.position)
-	elif event is InputEventMouseMotion and _pressing:
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		# (the right button turns the camera too: the gravity gun uses the left one)
+		_right_pressing = event.pressed
+	elif event is InputEventMouseMotion and (_pressing or _right_pressing):
 		_dragged += event.relative.length()
 		_yaw -= event.relative.x * MOUSE_SENSITIVITY
 		_pitch = clampf(_pitch + event.relative.y * MOUSE_SENSITIVITY, PITCH_MIN, PITCH_MAX)

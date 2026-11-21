@@ -132,7 +132,7 @@ func _process(delta: float) -> void:
 	else:
 		var best := PICKUP_RANGE
 		for package in _loose:
-			if not is_instance_valid(package):
+			if not is_instance_valid(package) or package.has_meta("gun_held"):
 				continue
 			var d: float = package.global_position.distance_to(player.global_position + Vector3(0, 1.5, 0))
 			if d < best:

@@ -9,12 +9,14 @@ const BuddyPreview := preload("res://scripts/buddy_preview.gd")
 const LanternPreview := preload("res://scripts/lantern_preview.gd")
 const RacketPreview := preload("res://scripts/racket_preview.gd")
 const Racket := preload("res://scripts/racket.gd")
+const GunPreview := preload("res://scripts/gravity_gun_preview.gd")
+const GravityGun := preload("res://scripts/gravity_gun.gd")
 const Lantern := preload("res://scripts/lantern.gd")
 const STAR_SOUND := preload("res://assets/sfx/star_collect.ogg")
 
-const PANEL := Vector2(980, 470)   # (wide enough for the colours and the gear)
+const PANEL := Vector2(1160, 470)   # (wide enough for the colours and the gear)
 const CARD := Vector2(172, 300)
-const GAP := 16.0
+const GAP := 12.0
 
 var wallet: Node
 var player: Node
@@ -195,6 +197,9 @@ func _entries() -> Array:
 		# ...and the tennis racket (held in his right hand when its slot is selected; R swings it).
 		list.append({"id": Racket.ITEM_ID, "name": "Racket", "price": Racket.PRICE, "item": true, "preview": "racket",
 			"hint": "Pick its hotbar slot and press R to swing.", "core": Color(0.3, 0.85, 0.95), "edge": Color(0.1, 0.5, 0.9)})
+		# ...and the gravity gun (hold the left mouse to beam packages into a floating orb).
+		list.append({"id": GravityGun.ITEM_ID, "name": "Gravity gun", "price": GravityGun.PRICE, "item": true, "preview": "gun",
+			"hint": "Pick its hotbar slot, hold the left mouse over a package.", "core": Color(0.35, 0.75, 1.0), "edge": Color(0.1, 0.4, 0.9)})
 	return list
 
 
@@ -226,7 +231,11 @@ func _build_card(c: Dictionary, position: Vector2) -> void:
 	})
 	card.pivot_offset = CARD / 2.0
 	if is_item:
-		var item_preview: SubViewportContainer = RacketPreview.new() if c.get("preview", "") == "racket" else LanternPreview.new()
+		var item_preview: SubViewportContainer
+		match c.get("preview", ""):
+			"racket": item_preview = RacketPreview.new()
+			"gun": item_preview = GunPreview.new()
+			_: item_preview = LanternPreview.new()
 		item_preview.setup(Vector2i(150, 170))
 		item_preview.position = Vector2(11, 8)
 		card.add_child(item_preview)

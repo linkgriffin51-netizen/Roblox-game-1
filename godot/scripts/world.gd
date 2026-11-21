@@ -21,6 +21,7 @@ const CosmeticsUI := preload("res://scripts/cosmetics_ui.gd")
 const Cosmetics := preload("res://scripts/cosmetics.gd")
 const Lantern := preload("res://scripts/lantern.gd")
 const Racket := preload("res://scripts/racket.gd")
+const GravityGun := preload("res://scripts/gravity_gun.gd")
 const PerfOverlay := preload("res://scripts/perf_overlay.gd")
 const PauseMenu := preload("res://scripts/pause_menu.gd")
 const DayNight := preload("res://scripts/day_night.gd")
@@ -138,6 +139,15 @@ func _on_menu_finished() -> void:
 	racket.sfx = _sfx
 	racket.name = "Racket"
 	add_child(racket)
+
+	# The gravity gun: held in his right hand while its slot is selected (hold the left mouse).
+	var gravity_gun := GravityGun.new()
+	gravity_gun.player = _player
+	gravity_gun.inventory = inventory_ui.inventory
+	gravity_gun.hotbar = inventory_ui.hotbar
+	gravity_gun.sfx = _sfx
+	gravity_gun.name = "GravityGun"
+	add_child(gravity_gun)
 	# The field and house soundtrack (it only plays while you're in that area).
 	_music = AreaMusic.new()
 	_music.player = _player

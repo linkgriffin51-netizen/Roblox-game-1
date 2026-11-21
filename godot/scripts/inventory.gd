@@ -12,6 +12,7 @@ const CAPACITY := 24
 const ITEMS := {
 	"lantern": {"name": "Lantern", "top": Color8(200, 255, 205), "bottom": Color8(60, 170, 255), "price": 100},
 	"racket": {"name": "Racket", "top": Color8(200, 250, 255), "bottom": Color8(70, 205, 130), "price": 500},
+	"gravity_gun": {"name": "Gravity gun", "top": Color8(200, 235, 255), "bottom": Color8(40, 140, 255), "price": 1000},
 }
 
 var wallet: Node   # (set by inventory_ui.gd) what you own is saved in it
