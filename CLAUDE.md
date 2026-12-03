@@ -7,6 +7,7 @@ kept in git history (last commit that has it: `0b0da25`).
 - The game is now played and tested on the user's iPHONE in **Xogot** (Godot for iPhone/iPad). Claude writes code and
   pushes to GitHub (`main`, the ONLY branch to use; the repo is public); the user pulls in Xogot's Git panel and presses play.
 - If a pull complains about local changes, the user discards them (they're files Godot generated on the phone).
+- Don't commit the `.uid` files Godot makes for NEW scripts (`*.gd.uid`): Godot on the phone makes its own, and a pushed copy then blocks the pull ("2 conflicts prevent checkout"). The `.uid` files already in git are fine.
 - TOUCH is the main control scheme, permanently (`touch_controls.gd`, always on). Keyboard/mouse still work alongside but
   all on-screen hints talk about tapping. Don't write "press X / click" hints.
 - Game design (the user's plan): a Frutiger Aero delivery game. The hub is the field + glass house + blue buddy (a vendor for cosmetics, upgrades, furniture). The player is the same buddy in GRAY (third person). A Frutiger Aero town to deliver packages in; pay depends on weight and number of packages; currency is little green glossy bubble stars.
