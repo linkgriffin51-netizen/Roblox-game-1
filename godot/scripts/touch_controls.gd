@@ -8,8 +8,10 @@ extends CanvasLayer
 #     gravity gun, aimed at the little ring in the middle of the screen) and Put down (only
 #     while carrying a package).
 #   - Top left: Pause and Wardrobe.
-#   - Anywhere else: drag to turn the camera, a quick tap = a mouse click (talk to the buddy,
-#     the truck). Menus, the shop, the hotbar and the inventory are tapped like normal buttons.
+#   - Interact (next to Jump): talk, take / pick up / deliver packages, drive the truck. Its
+#     label says what it will do; it's dimmed when there's nothing nearby.
+#   - Anywhere else: drag to turn the camera (tapping things in the world does nothing).
+#     Menus, the shop, the hotbar and the inventory are tapped like normal buttons.
 #
 # The buttons work by pretending to press the keyboard keys (Space, C, F, R, Tab, Esc, I), so the
 # rest of the game doesn't need to know about touch at all.
@@ -18,8 +20,6 @@ const STICK_RADIUS := 80.0         # how far the knob can go from the centre (sc
 const STICK_ZONE := Vector2(0.42, 0.3)   # the joystick zone: left 42% of the screen, below the top 30%
 const STICK_HOME := Vector2(170, 560)    # where the joystick rests when nobody is touching it
 const RUN_AT := 0.93               # pushed this far (0..1) = running
-const TAP_MOVE := 14.0             # a tap may wander this many pixels...
-const TAP_TIME := 0.4              # ...and last this long
 const CAMERA_SPEED := 1.25         # finger pixels -> mouse-drag pixels
 const AIM_POINT := Vector2(0.5, 0.45)   # where the gravity gun aims (fraction of the screen)
 
@@ -30,6 +30,7 @@ var gravity_gun: Node
 var shop: Node
 var inventory_ui: Node
 var pause_menu: Node
+var world: Node          # (its interact() / interact_label() run the Interact button)
 
 var _root: Control
 var _stick: Control
@@ -43,6 +44,7 @@ var _time := 0.0
 var _driving := {}                 # actions the joystick is holding down
 var _free_click := Vector2(-1, -1)
 var _free_click_frame := -1
+var _clicks := {}                  # button name -> AudioStreamPlayer (soft round clicks; the stick is silent)
 
 
 static func wanted() -> bool:
@@ -50,6 +52,15 @@ static func wanted() -> bool:
 
 
 func _ready() -> void:
+	# Jump and Interact make a soft, rounded click (ElevenLabs takes, cut by
+	# assets/source/button_sfx/make_button_sfx.py).
+	for button in ["jump", "interact"]:
+		var click := AudioStreamPlayer.new()
+		click.stream = load("res://assets/sfx/button_%s.ogg" % button)
+		click.volume_db = -8.0
+		click.bus = "Master"
+		add_child(click)
+		_clicks[button] = click
 	layer = 17   # above the world HUD, below the shop (18), hotbar (20) and menus
 	player.touch_mode = true
 	if gravity_gun:
@@ -71,7 +82,8 @@ func _ready() -> void:
 	_root.add_child(_crosshair)
 
 	_add_button("jump", Vector2(-110, -120), 62.0, "Jump", KEY_SPACE)
-	_add_button("item", Vector2(-240, -95), 48.0, "", KEY_NONE)
+	_add_button("interact", Vector2(-245, -72), 46.0, "Interact", KEY_NONE)
+	_add_button("item", Vector2(-250, -190), 46.0, "", KEY_NONE)
 	_add_button("put", Vector2(-110, -270), 48.0, "Put\ndown", KEY_TAB)
 	_add_button("pause", Vector2(48, 108), 28.0, "II", KEY_ESCAPE, true)
 	_add_button("wardrobe", Vector2(116, 108), 28.0, "Wear", KEY_I, true)
@@ -186,9 +198,8 @@ func _touch_up(index: int, position: Vector2) -> void:
 			_stick.queue_redraw()
 		"button":
 			_release_button(int(finger["button"]))
-		"world":
-			if float(finger["moved"]) < TAP_MOVE and _time - float(finger["time"]) < TAP_TIME and not _blocked():
-				player.clicked.emit(position)
+		# ("world" fingers only turn the camera: tapping things in the world does nothing,
+		# the Interact button is how you talk, drive and handle packages)
 
 
 # ---------------------------------------------------------------------------
@@ -197,7 +208,14 @@ func _touch_up(index: int, position: Vector2) -> void:
 func _press_button(i: int, finger: int) -> void:
 	var b: Dictionary = _buttons[i]
 	b["finger"] = finger
-	if b["name"] == "item":
+	if _clicks.has(b["name"]):
+		var click: AudioStreamPlayer = _clicks[b["name"]]
+		click.pitch_scale = randf_range(0.97, 1.03)
+		click.play()
+	if b["name"] == "interact":
+		if world:
+			world.interact()
+	elif b["name"] == "item":
 		match _item_mode():
 			"beam":
 				gravity_gun.touch_firing = true
@@ -274,6 +292,10 @@ func _process(delta: float) -> void:
 				b["label"] = labels.get(mode, "")
 			"put":
 				show = player.carrying != null
+			"interact":
+				var what: String = world.interact_label() if world else ""
+				b["idle"] = what == ""
+				b["label"] = "Interact" if what == "" else what
 			"jump":
 				show = player.carrying == null
 		if not show and b["finger"] >= 0:
@@ -329,7 +351,12 @@ func _draw_controls() -> void:
 				tint = Color(0.35, 0.65, 1.0)
 			"put":
 				tint = Color(1.0, 0.75, 0.35)
-		_glass_circle(_stick, center, r * (0.92 if held else 1.0), tint, 1.0 if held else 0.75)
+			"interact":
+				tint = Color(0.3, 0.9, 0.85)
+		var strength := 1.0 if held else 0.75
+		if b.get("idle", false):
+			strength = 0.4   # (nothing to interact with here: dimmed)
+		_glass_circle(_stick, center, r * (0.92 if held else 1.0), tint, strength)
 		var label: String = b["label"]
 		var size := 15 if r < 30.0 else (20 if r < 50.0 else 24)
 		var lines := label.split("\n")

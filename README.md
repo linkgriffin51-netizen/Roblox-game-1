@@ -12,15 +12,15 @@ A third-person game set on a frutiger aero blue platform in the sky, made with [
 | Move | Put your thumb down anywhere on the left part of the screen and push the joystick |
 | Run | Push the joystick all the way to the edge (the knob turns green) |
 | Camera | Drag anywhere else on the screen |
-| Jump | Jump button: tap for a small hop, hold for a bigger one |
+| Jump | Jump button: tap for a small hop, hold for a bigger one (Jump and Interact make a soft click; the joystick is silent) |
 | Item | The button left of Jump: Light (lantern), Swing (racket) or hold Beam (gravity gun, aimed at the ring in the middle) |
 | Hotbar | Tap a slot to pick it, tap again to put it away |
 | Inventory orb | Tap the glass button top right. Drag to spin; tap an item to send it to the hotbar |
-| Talk / drive / packages | Tap the buddy, the truck, or the bubble at the top of the screen |
+| Interact | The Interact button (bottom right, left of Jump; its label says what it will do): talk to the buddy, drive the truck, take / pick up / deliver packages. Once every house has its package (or the truck is empty), Interact at the truck drives you home. Tapping things in the world does nothing |
 | Put a package down | Put down button, then tap when the marker is in the green |
 | Pause / Wardrobe | The two small buttons under your star count |
 
-(A keyboard and mouse still work too: W A S D, Shift, Space, C, F, R, Tab, E, I, Esc, 1-6.)
+(A keyboard and mouse still work too: W A S D, Shift, Space, F, R, Tab, E = Interact, I, Esc, 1-6.)
 
 Fall off the platform and you wake up back on it.
 

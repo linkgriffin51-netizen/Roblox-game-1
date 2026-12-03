@@ -1,7 +1,7 @@
 extends CanvasLayer
 # The delivery interface in town:
 #  - the action bubble at the top ("take package", "pick up package", "deliver package"):
-#    tap it (or press E) to do it;
+#    the Interact button (or E) does it;
 #  - a small route pill above it: deliveries done and packages left in the truck;
 #  - the carried package's weight and how many tumbles it has left (bottom left, above the
 #    stamina bar);
@@ -53,7 +53,7 @@ func _ready() -> void:
 	var key := Glass.panel(_bubble, Vector2(30, 30), Vector2(12, 11), {
 		"top": Color8(255, 255, 255), "bottom": Color8(170, 220, 250), "opacity": 0.9, "radius": 8,
 	})
-	key.visible = false   # (no keyboard on the phone: you tap the bubble)
+	key.visible = false   # (the Interact button does it)
 	var key_label := _label(key, "E", 15, Vector2(30, 30))
 	key_label.add_theme_color_override("font_color", Color8(20, 90, 170))
 	key_label.add_theme_constant_override("outline_size", 0)
@@ -62,9 +62,8 @@ func _ready() -> void:
 	button.focus_mode = Control.FOCUS_NONE
 	button.size = Vector2(300, 52)
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.pressed.connect(func() -> void: action_pressed.emit())
+	button.mouse_filter = Control.MOUSE_FILTER_IGNORE   # (a prompt only: the Interact button does it)
 	_bubble.add_child(button)
-	Glass.pressable(button, _bubble)
 	_bubble.visible = false
 
 	# The carried package.
@@ -109,12 +108,6 @@ func _label(parent: Control, text: String, size: int, extent: Vector2) -> Label:
 	label.add_theme_constant_override("outline_size", maxi(4, size / 4))
 	parent.add_child(label)
 	return label
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if _bubble.visible and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
-		get_viewport().set_input_as_handled()
-		action_pressed.emit()
 
 
 # The action bubble: "" hides it. It pops in when the text changes.

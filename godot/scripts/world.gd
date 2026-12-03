@@ -78,14 +78,13 @@ func _ready() -> void:
 	_player.set_active(false)
 	_moat.player = _player
 	_buddy.player = _player
-	_player.clicked.connect(_buddy.on_click)
+	# (you talk to him with the Interact button: see interact())
 	# The delivery truck: click it to drive to town.
 	_hub_truck = Truck.new()
 	_hub_truck.position = TRUCK_SPOT
 	_hub_truck.rotation.y = PI / 2.0   # nose pointing away from the house (-Z)
 	_hub_truck.player = _player
 	_hub.add_child(_hub_truck)
-	_player.clicked.connect(_hub_truck.on_click)
 	_hub_truck.travel_requested.connect(_travel.bind(true))
 	Cosmetics.apply(_player, wallet)   # the colour you were wearing last time
 	_sfx = UiSound.new()
@@ -187,6 +186,7 @@ func _on_menu_finished() -> void:
 		touch.shop = cosmetics
 		touch.inventory_ui = inventory_ui
 		touch.pause_menu = pause_menu
+		touch.world = self
 		touch.name = "TouchControls"
 		add_child(touch)
 	# Your stamina, bottom left.
@@ -210,7 +210,80 @@ func _respawn() -> void:
 	_player.velocity = Vector3.ZERO
 
 
-# Click the truck: the bubbly start-up sound, the loading screen with the truck driving
+# ---------------------------------------------------------------------------
+# The Interact button (or E): the only way to talk to the buddy, use the truck and handle
+# packages (tapping things in the world does nothing). It does whatever is closest:
+#   hub:  talk to the buddy (then Next / Shop / Bye), or drive the truck to town;
+#   town: take a package from the truck, pick one up, deliver one to a customer, or (once every
+#         customer has theirs, or the truck is empty) drive home.
+# ---------------------------------------------------------------------------
+func interact() -> void:
+	match _interact_target():
+		"buddy":
+			_buddy.interact()
+		"truck":
+			_travel(true)
+		"package":
+			_town.delivery.do_action()
+		"home":
+			_travel(false)
+
+
+# The word on the Interact button right now ("" = nothing to do here).
+func interact_label() -> String:
+	match _interact_target():
+		"buddy":
+			return _buddy.interact_label()
+		"truck":
+			return "Drive"
+		"home":
+			return "Home"
+		"package":
+			var action: String = _town.delivery.current_action()
+			if action.begins_with("take"):
+				return "Take"
+			if action.begins_with("pick"):
+				return "Pick up"
+			return "Deliver"
+	return ""
+
+
+func _interact_target() -> String:
+	if _travelling or _player == null or _player.input_locked:
+		return ""
+	if not _in_town:
+		var buddy_distance: float = _buddy.distance_to_player() if _buddy.can_interact() else INF
+		if _buddy._talking:
+			return "buddy"
+		var truck_distance: float = _hub_truck.global_position.distance_to(_player.global_position) if _hub_truck.near_player() else INF
+		if buddy_distance < INF and buddy_distance <= truck_distance:
+			return "buddy"
+		if truck_distance < INF:
+			return "truck"
+		return ""
+	if _town == null or _town.delivery == null:
+		return ""
+	if _town.truck.near_player() and _town.delivery.can_go_home() and _player.carrying == null:
+		return "home"
+	if _town.delivery.current_action() != "":
+		return "package"
+	return ""
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
+		if _interact_target() != "":
+			get_viewport().set_input_as_handled()
+			interact()
+
+
+func _process(_delta: float) -> void:
+	# The town's truck only offers to drive home once the route is done.
+	if _in_town and _town and _town.delivery:
+		_town.truck.enabled = _town.delivery.can_go_home()
+
+
+# The truck: the bubbly start-up sound, the loading screen with the truck driving
 # across, and the areas swap while the screen covers the world.
 func _travel(to_town: bool) -> void:
 	if _travelling or to_town == _in_town:
@@ -246,9 +319,6 @@ func _switch_area(to_town: bool) -> void:
 			_town.wallet = wallet
 		remove_child(_hub)
 		add_child(_town)
-		if not _player.clicked.is_connected(_town.truck.on_click):
-			_player.clicked.connect(_town.truck.on_click)
-			_town.truck.travel_requested.connect(_travel.bind(false))
 		_respawn()
 		_town.delivery.start_route()
 	else:

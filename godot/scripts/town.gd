@@ -34,7 +34,7 @@ const LOTS := [
 # How far each house's porch steps reach in front of its middle (from the model).
 const PORCH_REACH := [17.6, 14.7, 17.3, 19.7, 15.7, 19.3]
 
-const TRUCK_SPOT := Vector3(3.0, 0.0, 106.0)
+const TRUCK_SPOT := Vector3(3.0, 0.08, 106.0)   # (y = the top of the road slab)
 const SPAWN := Vector3(-6.0, 0.5, 100.0)
 const SPAWN_YAW := 0.0   # looking up the road (north)
 

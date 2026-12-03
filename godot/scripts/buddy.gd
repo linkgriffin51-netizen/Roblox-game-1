@@ -192,6 +192,32 @@ func _near_player() -> bool:
 
 # A click on the screen: if it lands on him (and you're close), start or end the chat.
 # (Clicking anywhere ends a chat that's open.)
+# The Interact button: talk to him when you're close, or go on with what he's saying.
+func can_interact() -> bool:
+	return is_inside_tree() and (_talking or _near_player())
+
+
+func interact() -> void:
+	if not is_inside_tree():
+		return
+	if _talking:
+		advance()
+	elif _near_player():
+		toggle_talk()
+
+
+func interact_label() -> String:
+	if not _talking:
+		return "Talk"
+	if _line_index >= _dialogue.size() - 1:
+		return "Shop" if _dialogue[_line_index]["action"] == "shop" else "Bye"
+	return "Next"
+
+
+func distance_to_player() -> float:
+	return player.global_position.distance_to(global_position) if player else INF
+
+
 func on_click(screen_position: Vector2) -> void:
 	# The hub is taken out of the tree while you're in the town, but the player's
 	# click signal stays connected, so ignore clicks then.
@@ -421,7 +447,7 @@ func _process(delta: float) -> void:
 	# A hint when you can talk.
 	var near := _near_player()
 	_hint.visible = near or _talking
-	_hint.text = (("tap to open the shop" if _dialogue[_line_index]["action"] == "shop" else "tap to close") if _line_index >= _dialogue.size() - 1 else "tap to continue") if _talking else "tap him to talk"
+	_hint.text = (("Interact to open the shop" if _dialogue[_line_index]["action"] == "shop" else "Interact to close") if _line_index >= _dialogue.size() - 1 else "Interact to continue") if _talking else "Interact to talk"
 	# Walk away and the chat closes by itself.
 	if _talking and player and player.global_position.distance_to(global_position) > TALK_RANGE * 1.6:
 		toggle_talk()

@@ -140,7 +140,7 @@ func _process(delta: float) -> void:
 				target = package
 		if target:
 			action = "pick up package  (%d lbs)" % target.weight
-		elif _left > 0 and truck and _flat_distance(truck.global_position, player.global_position) < TRUCK_RANGE:
+		elif _left > 0 and not _done_notified and truck and _flat_distance(truck.global_position, player.global_position) < TRUCK_RANGE:
 			action = "take package"
 	_action = action
 	_action_target = target
@@ -157,6 +157,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		if player and player.carrying and not _check.is_active() and player.process_mode != Node.PROCESS_MODE_DISABLED:
 			get_viewport().set_input_as_handled()
 			_start_check()
+
+
+# What the Interact button would do here ("" = nothing): "take package", "pick up package (N lbs)"
+# or "deliver package".
+func current_action() -> String:
+	return _action
+
+
+func do_action() -> void:
+	_do_action()
+
+
+# The truck drives you home once every customer has their package (or the truck is empty and
+# nothing is left to deliver).
+func can_go_home() -> bool:
+	return _done_notified or _empty_notified
 
 
 func _do_action() -> void:

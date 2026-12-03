@@ -9,6 +9,7 @@ const MODEL_PATH := "res://assets/Truck.glb"
 const AeroPalette := preload("res://scripts/aero_palette.gd")
 const House := preload("res://scripts/house.gd")
 const CLICK_RANGE := 22.0
+const WHEEL_LIFT := 0.04   # raise the model so the tyres rest ON the ground instead of sinking in
 
 var player: Node3D
 var destination := "to town"    # shown in the hint: "click the truck to drive <destination>"
@@ -22,6 +23,7 @@ func _ready() -> void:
 	if ResourceLoader.exists(MODEL_PATH):
 		_model = (load(MODEL_PATH) as PackedScene).instantiate() as Node3D
 		add_child(_model)
+		_model.position.y = WHEEL_LIFT   # (the tyres reach 2 cm below the model's base)
 		House.style(_model)
 		AeroPalette.paint_truck(_model)   # (blue, white and Aero green)
 	# Solid: a box round the body (front is +X).
@@ -58,6 +60,13 @@ func _build_hint() -> void:
 	layer.add_child(_hint)
 
 
+var enabled := true     # (the town's truck only drives home once the route is done)
+
+
+func near_player() -> bool:
+	return _near_player()
+
+
 func _near_player() -> bool:
 	return player != null and is_inside_tree() and player.global_position.distance_to(global_position) <= CLICK_RANGE
 
@@ -84,9 +93,9 @@ func on_click(screen_position: Vector2) -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	var near := _near_player()
-	_hint.visible = near
+	_hint.visible = near and enabled
 	if near:
-		_hint.text = "tap the truck to drive %s" % destination
+		_hint.text = "Interact to drive %s" % destination
 	# A gentle idle bounce on its springs, like it's eager to go.
 	if _model:
 		_model.position.y = sin(_time * 2.4) * 0.05

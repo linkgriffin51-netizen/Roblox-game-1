@@ -84,7 +84,10 @@ static func paint_truck(root: Node) -> void:
 				m = green()
 			"Aqua_Belt", "Aqua_Fin", "Aqua_HubWheel", "White_Skirt":
 				m = green()
-			"White_Arch", "Aqua_Grille", "Aqua_DoorSeam":
+			"White_Arch":
+				_make_half_arch(mi)
+				m = blue()
+			"Aqua_Grille", "Aqua_DoorSeam":
 				m = blue()
 			"Aqua_Bubble":
 				m = green() if nth % 2 == 0 else blue()
@@ -92,6 +95,49 @@ static func paint_truck(root: Node) -> void:
 				m = clear("green" if nth % 2 == 1 else "blue")
 		if m:
 			mi.material_override = m
+
+
+# The wheel arch in the model is a FULL ring round the axle, wider than the tyre, so its bottom
+# half sank into the ground. Swap it for the top part only: an arc over the wheel from a little
+# below the axle on one side to the other, with round ends. (Same sizes as build_truck.py:
+# ring radius ARCH_RADIUS, tube ARCH_TUBE, in the node's XY plane round its origin = the axle.)
+const ARCH_RADIUS := 1.55
+const ARCH_TUBE := 0.3
+const ARCH_FROM := -0.3        # radians; 0 = level with the axle at the front, PI = at the back
+const ARCH_TO := PI + 0.3
+
+
+static func _make_half_arch(mi: MeshInstance3D) -> void:
+	if mi.has_meta("half_arch"):
+		return
+	mi.set_meta("half_arch", true)
+	if not _cache.has("arch_mesh"):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var seg := 32
+		var ring := 12
+		for i in seg:
+			for k in ring:
+				for corner in [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]:
+					var u := lerpf(ARCH_FROM, ARCH_TO, float(i + corner[0]) / seg)
+					var v := TAU * float(k + corner[1]) / ring
+					var out := Vector3(cos(u), sin(u), 0.0)
+					var normal := out * cos(v) + Vector3(0, 0, 1) * sin(v)
+					st.set_normal(normal)
+					st.add_vertex(out * ARCH_RADIUS + normal * ARCH_TUBE)
+		_cache["arch_mesh"] = st.commit()
+	mi.mesh = _cache["arch_mesh"]
+	for u in [ARCH_FROM, ARCH_TO]:
+		var cap := MeshInstance3D.new()
+		var ball := SphereMesh.new()
+		ball.radius = ARCH_TUBE
+		ball.height = ARCH_TUBE * 2.0
+		ball.radial_segments = 12
+		ball.rings = 6
+		cap.mesh = ball
+		cap.position = Vector3(cos(u), sin(u), 0.0) * ARCH_RADIUS
+		cap.material_override = blue()
+		mi.add_child(cap)
 
 
 # One town house (number 1-6). White base with a coloured upper tier, pod and porch canopy, and glossy blue and green bands, doors, bench
