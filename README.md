@@ -10,7 +10,7 @@ A third-person game set on a frutiger aero blue platform in the sky, made with [
 | Action | How |
 | --- | --- |
 | Move | Put your thumb down anywhere on the left part of the screen and push the joystick |
-| Run | Push the joystick all the way to the edge (the knob turns green) |
+| Run | Pull your thumb out past the joystick's rim (the joystick stays put and the knob turns green); slide back inside to walk |
 | Camera | Drag anywhere else on the screen |
 | Jump | Jump button: tap for a small hop, hold for a bigger one (Jump and Interact make the same soft click; the jump itself is silent, and so is the joystick) |
 | Item | The button left of Jump: Light (lantern), Swing (racket) or hold Beam (gravity gun, aimed at the ring in the middle) |

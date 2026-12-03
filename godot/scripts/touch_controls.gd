@@ -16,10 +16,10 @@ extends CanvasLayer
 # The buttons work by pretending to press the keyboard keys (Space, C, F, R, Tab, Esc, I), so the
 # rest of the game doesn't need to know about touch at all.
 
+const RUN_RIM := 94.0              # thumb this far from the centre (the drawn rim) = run
 const STICK_RADIUS := 80.0         # how far the knob can go from the centre (screen pixels, 1280x720)
 const STICK_ZONE := Vector2(0.42, 0.3)   # the joystick zone: left 42% of the screen, below the top 30%
 const STICK_HOME := Vector2(170, 560)    # where the joystick rests when nobody is touching it
-const RUN_AT := 0.93               # pushed this far (0..1) = running
 const CAMERA_SPEED := 1.25         # finger pixels -> mouse-drag pixels
 const AIM_POINT := Vector2(0.5, 0.45)   # where the gravity gun aims (fraction of the screen)
 
@@ -36,6 +36,7 @@ var _root: Control
 var _stick: Control
 var _stick_center := STICK_HOME
 var _stick_vector := Vector2.ZERO
+var _stick_running := false        # thumb pulled out past the joystick's rim = run
 var _stick_finger := -1
 var _buttons: Array = []            # [{name, center, radius, label, key, visible, finger}]
 var _fingers := {}                  # touch index -> {kind, start, last, time, moved, button}
@@ -173,10 +174,11 @@ func _touch_move(index: int, position: Vector2, relative: Vector2) -> void:
 	finger["moved"] = float(finger["moved"]) + relative.length()
 	match finger["kind"]:
 		"stick":
+			# The joystick stays where your thumb first landed. Pull past its rim and you RUN
+			# (the knob stops at the rim); slide back inside the rim and you walk again.
 			var offset := position - _stick_center
+			_stick_running = offset.length() > RUN_RIM
 			if offset.length() > STICK_RADIUS:
-				# (the joystick follows your thumb if it slides past the edge)
-				_stick_center = position - offset.normalized() * STICK_RADIUS
 				offset = offset.normalized() * STICK_RADIUS
 			_stick_vector = offset / STICK_RADIUS
 			_stick.queue_redraw()
@@ -194,6 +196,7 @@ func _touch_up(index: int, position: Vector2) -> void:
 		"stick":
 			_stick_finger = -1
 			_stick_vector = Vector2.ZERO
+			_stick_running = false
 			_stick_center = STICK_HOME
 			_stick.queue_redraw()
 		"button":
@@ -280,7 +283,7 @@ func _process(delta: float) -> void:
 	_set_action("move_left", maxf(-v.x, 0.0))
 	_set_action("move_back", maxf(v.y, 0.0))
 	_set_action("move_forward", maxf(-v.y, 0.0))
-	_set_action("sprint", 1.0 if v.length() >= RUN_AT else 0.0)
+	_set_action("sprint", 1.0 if _stick_running else 0.0)
 
 	var mode := _item_mode()
 	var labels := {"beam": "Beam", "swing": "Swing", "light": "Light"}
@@ -328,10 +331,10 @@ func _draw_controls() -> void:
 	var c := _stick_center
 	var active := _stick_finger >= 0
 	var alpha := 0.9 if active else 0.55
-	_stick.draw_circle(c, STICK_RADIUS + 14.0, Color(0.85, 0.95, 1.0, 0.18 * alpha))
-	_stick.draw_arc(c, STICK_RADIUS + 14.0, 0, TAU, 64, Color(1, 1, 1, 0.55 * alpha), 3.0, true)
+	_stick.draw_circle(c, RUN_RIM, Color(0.85, 0.95, 1.0, 0.18 * alpha))
+	_stick.draw_arc(c, RUN_RIM, 0, TAU, 64, Color(1, 1, 1, 0.55 * alpha), 3.0, true)
 	var knob := c + _stick_vector * STICK_RADIUS
-	var run := _stick_vector.length() >= RUN_AT
+	var run := _stick_running
 	var knob_color := Color(0.45, 0.95, 0.45) if run else Color(0.35, 0.75, 1.0)
 	_glass_circle(_stick, knob, 40.0, knob_color, alpha)
 	if run:
