@@ -101,6 +101,7 @@ var _run_amount := 0.0   # 0 - 1: how much he's running (hands back, leans furth
 var _lean := 0.0         # forward tilt in radians (a spring, so it bounces when he stops)
 var _lean_speed := 0.0
 var _right_pressing := false
+var touch_mode := false        # (set by touch_controls.gd on a touchscreen)
 var racket_phi := 0.0           # where the racket arm is in a swing (radians round his body: 0 = held out at his side)
 var side_tilt_target := 0.0     # radians to lean to his right (racket.gd sets it); he springs there and back
 var _side_tilt := 0.0
@@ -216,6 +217,8 @@ func _add_inputs() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if touch_mode and event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return   # (on a touchscreen, touch_controls.gd turns the camera and sends the taps)
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_pressing = true
@@ -247,6 +250,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pitch = clampf(_pitch + pixels.y * MOUSE_SENSITIVITY, PITCH_MIN, PITCH_MAX)
 	elif event.is_action_pressed("crouch"):
 		crouched = not crouched
+
+
+# Turn the camera as if the mouse had been dragged this many pixels (touch_controls.gd).
+func orbit_pixels(pixels: Vector2) -> void:
+	_yaw -= pixels.x * MOUSE_SENSITIVITY
+	_pitch = clampf(_pitch + pixels.y * MOUSE_SENSITIVITY, PITCH_MIN, PITCH_MAX)
 
 
 func _physics_process(delta: float) -> void:

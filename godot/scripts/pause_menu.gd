@@ -49,16 +49,10 @@ func _ready() -> void:
 	_performance_note = _label(_panel, "", 15, Vector2(30, 254), Vector2(PANEL.x - 60, 44))
 	_performance_note.modulate.a = 0.9
 	_pill(Vector2(x, 336), "Quit to desktop", Color8(255, 236, 225), Color8(240, 130, 90), _quit)
-	var hint := _label(_panel, "Esc to resume", 14, Vector2(0, PANEL.y - 38), Vector2(PANEL.x, 22))
+	var hint := _label(_panel, "tap Resume to play", 14, Vector2(0, PANEL.y - 38), Vector2(PANEL.x, 22))
 	hint.modulate.a = 0.8
 
-	# A small reminder under the star count and the wardrobe hint.
-	var hint_layer := CanvasLayer.new()
-	hint_layer.layer = 21
-	add_child(hint_layer)
-	var esc_hint := _label(hint_layer, "Esc  -  pause", 15, Vector2(22, 102), Vector2(150, 22))
-	esc_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	esc_hint.modulate.a = 0.85
+	# (it opens from the Pause button under your star count: touch_controls.gd)
 	_refresh()
 
 

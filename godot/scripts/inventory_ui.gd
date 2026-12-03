@@ -171,6 +171,8 @@ func _on_orb_tapped(index: int) -> void:
 
 func _on_hotbar_pressed(slot: int) -> void:
 	if not _open:
+		# (inventory closed: tapping or clicking a slot picks it, like its number key; again to put it down)
+		hotbar._select(-1 if hotbar.selected == slot else slot)
 		return
 	if inventory.hotbar[slot] != "":
 		if inventory.put_away(slot):

@@ -70,7 +70,7 @@ func _ready() -> void:
 		"top": Color8(255, 250, 200), "bottom": Color8(250, 180, 60), "opacity": 1.0, "radius": 3,
 	})
 	var hint := Label.new()
-	hint.text = "press Tab when the marker is in the green"
+	hint.text = "tap when the marker is in the green"
 	hint.add_theme_font_size_override("font_size", 14)
 	hint.add_theme_color_override("font_color", Color.WHITE)
 	hint.add_theme_color_override("font_outline_color", Color(0.04, 0.25, 0.5, 0.7))

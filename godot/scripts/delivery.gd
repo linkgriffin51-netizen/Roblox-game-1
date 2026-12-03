@@ -279,7 +279,7 @@ func _burst(package: Node3D) -> void:
 # Hit it and you set the package down safely (no damage); miss it and it tumbles.
 func _on_ran_out() -> void:
 	if player.carrying and not _check.is_active():
-		hud.notify("Out of breath!", "Quick, set it down gently: press Tab, Space or click when the marker is in the green.", 3.0)
+		hud.notify("Out of breath!", "Quick, set it down gently: tap when the marker is in the green.", 3.0)
 		_start_check()
 
 

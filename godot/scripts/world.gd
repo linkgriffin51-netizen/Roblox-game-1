@@ -22,6 +22,7 @@ const Cosmetics := preload("res://scripts/cosmetics.gd")
 const Lantern := preload("res://scripts/lantern.gd")
 const Racket := preload("res://scripts/racket.gd")
 const GravityGun := preload("res://scripts/gravity_gun.gd")
+const TouchControls := preload("res://scripts/touch_controls.gd")
 const PerfOverlay := preload("res://scripts/perf_overlay.gd")
 const PauseMenu := preload("res://scripts/pause_menu.gd")
 const DayNight := preload("res://scripts/day_night.gd")
@@ -176,6 +177,18 @@ func _on_menu_finished() -> void:
 	cosmetics.inventory = inventory_ui.inventory
 	add_child(cosmetics)
 	_buddy.shop_requested.connect(cosmetics.open_shop)
+	# On a touchscreen (iPhone / iPad): a joystick, buttons, drag to look, tap to click.
+	if TouchControls.wanted():
+		var touch := TouchControls.new()
+		touch.player = _player
+		touch.inventory = inventory_ui.inventory
+		touch.hotbar = inventory_ui.hotbar
+		touch.gravity_gun = gravity_gun
+		touch.shop = cosmetics
+		touch.inventory_ui = inventory_ui
+		touch.pause_menu = pause_menu
+		touch.name = "TouchControls"
+		add_child(touch)
 	# Your stamina, bottom left.
 	var stamina_hud := StaminaHud.new()
 	stamina_hud.player = _player
@@ -204,7 +217,7 @@ func _travel(to_town: bool) -> void:
 		return
 	if _player.carrying:
 		if _town and _town.delivery:
-			_town.delivery.hud.notify("Hands full!", "Put the package down (Tab) before you drive home.", 3.0)
+			_town.delivery.hud.notify("Hands full!", "Put the package down before you drive home.", 3.0)
 		return
 	_travelling = true
 	_player.set_active(false)

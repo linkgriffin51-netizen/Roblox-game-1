@@ -1,7 +1,7 @@
 extends CanvasLayer
 # The delivery interface in town:
 #  - the action bubble at the top ("take package", "pick up package", "deliver package"):
-#    click it (or press E) to do it;
+#    tap it (or press E) to do it;
 #  - a small route pill above it: deliveries done and packages left in the truck;
 #  - the carried package's weight and how many tumbles it has left (bottom left, above the
 #    stamina bar);
@@ -53,6 +53,7 @@ func _ready() -> void:
 	var key := Glass.panel(_bubble, Vector2(30, 30), Vector2(12, 11), {
 		"top": Color8(255, 255, 255), "bottom": Color8(170, 220, 250), "opacity": 0.9, "radius": 8,
 	})
+	key.visible = false   # (no keyboard on the phone: you tap the bubble)
 	var key_label := _label(key, "E", 15, Vector2(30, 30))
 	key_label.add_theme_color_override("font_color", Color8(20, 90, 170))
 	key_label.add_theme_constant_override("outline_size", 0)

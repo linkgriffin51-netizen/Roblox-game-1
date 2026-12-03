@@ -84,7 +84,7 @@ func _process(delta: float) -> void:
 	var near := _near_player()
 	_hint.visible = near
 	if near:
-		_hint.text = "click the truck to drive %s" % destination
+		_hint.text = "tap the truck to drive %s" % destination
 	# A gentle idle bounce on its springs, like it's eager to go.
 	if _model:
 		_model.position.y = sin(_time * 2.4) * 0.05

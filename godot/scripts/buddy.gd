@@ -421,7 +421,7 @@ func _process(delta: float) -> void:
 	# A hint when you can talk.
 	var near := _near_player()
 	_hint.visible = near or _talking
-	_hint.text = (("click to open the shop" if _dialogue[_line_index]["action"] == "shop" else "click to close") if _line_index >= _dialogue.size() - 1 else "click to continue") if _talking else "click him to talk"
+	_hint.text = (("tap to open the shop" if _dialogue[_line_index]["action"] == "shop" else "tap to close") if _line_index >= _dialogue.size() - 1 else "tap to continue") if _talking else "tap him to talk"
 	# Walk away and the chat closes by itself.
 	if _talking and player and player.global_position.distance_to(global_position) > TALK_RANGE * 1.6:
 		toggle_talk()

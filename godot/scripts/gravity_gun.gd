@@ -33,6 +33,9 @@ var inventory: Node
 var hotbar: Node
 var sfx: Node
 var aim_override := Vector2(-1, -1)   # (tests set a screen position here)
+var touch_mode := false           # (touchscreen: touch_controls.gd fires it with its Beam button...)
+var touch_firing := false
+var touch_aim := Vector2.ZERO     # (...aimed at this screen point)
 
 var _gun: Node3D
 var _equipped := false
@@ -112,7 +115,7 @@ func _build_hint() -> void:
 	layer.layer = 19
 	add_child(layer)
 	_hint = Label.new()
-	_hint.text = "Hold left mouse  -  slide the orb over a package"
+	_hint.text = "Hold Beam  -  slide the orb over a package"
 	_hint.add_theme_font_size_override("font_size", 18)
 	_hint.add_theme_color_override("font_color", Color.WHITE)
 	_hint.add_theme_color_override("font_outline_color", Color(0.04, 0.2, 0.43, 0.85))
@@ -151,6 +154,8 @@ func _wants_gun() -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _equipped:
 		return
+	if touch_mode and event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		if player.input_locked or player.process_mode == Node.PROCESS_MODE_DISABLED:
 			return
@@ -162,7 +167,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _mouse() -> Vector2:
-	return aim_override if aim_override.x >= 0.0 else get_viewport().get_mouse_position()
+	if aim_override.x >= 0.0:
+		return aim_override
+	if touch_firing:
+		return touch_aim
+	return get_viewport().get_mouse_position()
 
 
 # Every loose package the orb could take (not carried, not delivered, not in someone's orb).
@@ -189,7 +198,7 @@ func _physics_process(delta: float) -> void:
 			_armed = false
 	if _armed and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and aim_override.x < 0.0:
 		_armed = false
-	_firing = _equipped and _armed
+	_firing = _equipped and (_armed or (touch_firing and not player.input_locked))
 	if not _firing:
 		if _held:
 			_let_go()

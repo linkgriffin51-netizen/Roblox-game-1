@@ -147,7 +147,7 @@ func _build_hint() -> void:
 	layer.layer = 19
 	add_child(layer)
 	_hint = Label.new()
-	_hint.text = "F  -  turn the lantern on / off"
+	_hint.text = "Light  -  turn the lantern on / off"
 	_hint.add_theme_font_size_override("font_size", 18)
 	_hint.add_theme_color_override("font_color", Color.WHITE)
 	_hint.add_theme_color_override("font_outline_color", Color(0.04, 0.2, 0.43, 0.85))

@@ -2,25 +2,26 @@
 
 A third-person game set on a frutiger aero blue platform in the sky, made with [Godot 4](https://godotengine.org).
 
-## Run it
-1. `git pull` in this folder.
-2. In Godot, **Import** `godot/project.godot` (once), then press play (F5).
+## Run it (iPhone, in Xogot)
+1. Pull in Xogot's Git panel.
+2. Open `godot/project.godot` and press play.
 
-## Controls
-| Action | Keys |
+## Controls (touch)
+| Action | How |
 | --- | --- |
-| Move | W A S D (the way the camera faces) |
-| Camera | Hold the left mouse button and drag; it swings round the character |
-| Jump | Space: tap for a small hop, hold for a bigger one (up to about 8 studs) |
-| Sprint | Hold Shift |
-| Crouch | C |
-| Hotbar | 1-6 or mouse wheel |
-| Inventory orb | Click the glass button top right (Esc closes). Drag to spin; click an item to send it to the hotbar, or a hotbar item to put it away |
-| Drive to town / home | Walk up to the delivery truck and click it |
-| Take / pick up / deliver a package | Click the bubble at the top of the screen (or press E) |
-| Put a package down | Tab, then Tab again when the marker is in the green |
-| Wardrobe | I (Esc closes): wear the body colours you own |
-| Talk | Click the blue buddy when you're close (click to go on, and to close) |
+| Move | Put your thumb down anywhere on the left part of the screen and push the joystick |
+| Run | Push the joystick all the way to the edge (the knob turns green) |
+| Camera | Drag anywhere else on the screen |
+| Jump | Jump button: tap for a small hop, hold for a bigger one |
+| Crouch | Crouch button |
+| Item | The button above Crouch: Light (lantern), Swing (racket) or hold Beam (gravity gun, aimed at the ring in the middle) |
+| Hotbar | Tap a slot to pick it, tap again to put it away |
+| Inventory orb | Tap the glass button top right. Drag to spin; tap an item to send it to the hotbar |
+| Talk / drive / packages | Tap the buddy, the truck, or the bubble at the top of the screen |
+| Put a package down | Put down button, then tap when the marker is in the green |
+| Pause / Wardrobe | The two small buttons under your star count |
+
+(A keyboard and mouse still work too: W A S D, Shift, Space, C, F, R, Tab, E, I, Esc, 1-6.)
 
 Fall off the platform and you wake up back on it.
 

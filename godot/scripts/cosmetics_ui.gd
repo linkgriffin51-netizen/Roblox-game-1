@@ -57,7 +57,7 @@ func _ready() -> void:
 	_subtitle = _label(_panel, "", 18, Vector2(0, 62), Vector2(PANEL.x, 26))
 	_message = _label(_panel, "", 20, Vector2(0, PANEL.y - 54), Vector2(PANEL.x, 30))
 	_message.modulate.a = 0.0
-	var hint := _label(_panel, "Esc to close", 14, Vector2(PANEL.x - 140, PANEL.y - 28), Vector2(130, 20))
+	var hint := _label(_panel, "tap the X to close", 14, Vector2(PANEL.x - 140, PANEL.y - 28), Vector2(130, 20))
 	hint.modulate.a = 0.8
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_cards = Control.new()
@@ -70,13 +70,7 @@ func _ready() -> void:
 	_ting.volume_db = -6.0
 	add_child(_ting)
 
-	# A small reminder under your star count.
-	var hint_layer := CanvasLayer.new()
-	hint_layer.layer = 21
-	add_child(hint_layer)
-	var i_hint := _label(hint_layer, "I  -  wardrobe", 15, Vector2(22, 80), Vector2(150, 22))
-	i_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	i_hint.modulate.a = 0.85
+	# (the wardrobe opens from the Wear button under your star count: touch_controls.gd)
 
 
 func _label(parent: Node, text: String, size: int, position: Vector2, extent: Vector2) -> Label:
@@ -193,13 +187,13 @@ func _entries() -> Array:
 	if _shop:
 		# Gear: the lantern (it goes into your hotbar, where it hangs on your hip).
 		list.append({"id": Lantern.ITEM_ID, "name": "Lantern", "price": Lantern.PRICE, "item": true, "preview": "lantern",
-			"hint": "Press F to light it.", "core": Color(0.4, 0.95, 0.55), "edge": Color(0.1, 0.5, 0.9)})
+			"hint": "Tap Light to turn it on.", "core": Color(0.4, 0.95, 0.55), "edge": Color(0.1, 0.5, 0.9)})
 		# ...and the tennis racket (held in his right hand when its slot is selected; R swings it).
 		list.append({"id": Racket.ITEM_ID, "name": "Racket", "price": Racket.PRICE, "item": true, "preview": "racket",
-			"hint": "Pick its hotbar slot and press R to swing.", "core": Color(0.3, 0.85, 0.95), "edge": Color(0.1, 0.5, 0.9)})
+			"hint": "Pick its hotbar slot and tap Swing.", "core": Color(0.3, 0.85, 0.95), "edge": Color(0.1, 0.5, 0.9)})
 		# ...and the gravity gun (hold the left mouse to beam packages into a floating orb).
 		list.append({"id": GravityGun.ITEM_ID, "name": "Gravity gun", "price": GravityGun.PRICE, "item": true, "preview": "gun",
-			"hint": "Pick its hotbar slot, hold the left mouse over a package.", "core": Color(0.35, 0.75, 1.0), "edge": Color(0.1, 0.4, 0.9)})
+			"hint": "Pick its hotbar slot and hold Beam.", "core": Color(0.35, 0.75, 1.0), "edge": Color(0.1, 0.4, 0.9)})
 	return list
 
 
