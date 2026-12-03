@@ -1,6 +1,6 @@
 extends RigidBody3D
-# A delivery package: a glossy, rounded Frutiger Aero box in a random colour, tied with a
-# white ribbon. Its weight (1-100 lbs) is picked when it's pulled from the truck; heavier
+# A delivery package: a plain glossy, rounded Frutiger Aero box in a random colour (no
+# ribbon). Its weight (1-100 lbs) is picked when it's pulled from the truck; heavier
 # boxes are a little bigger. Each tumble to the ground adds a strip of tape and a damage
 # point; it survives MAX_DROPS tumbles and bursts on the next one.
 # While carried it's frozen and has no collision (it rides in the player's hands); on the
@@ -55,28 +55,6 @@ func _ready() -> void:
 	glossy.emission_energy_multiplier = 0.12
 	box.material_override = glossy
 	visual.add_child(box)
-
-	# A white ribbon round it both ways, slightly proud of the box.
-	var ribbon_material := StandardMaterial3D.new()
-	ribbon_material.albedo_color = Color(0.97, 0.98, 1.0)
-	ribbon_material.roughness = 0.1
-	ribbon_material.metallic_specular = 0.9
-	for ribbon_size in [Vector3(size.x * 0.22, size.y + 0.08, size.z + 0.08), Vector3(size.x + 0.08, size.y + 0.08, size.z * 0.22)]:
-		var ribbon := MeshInstance3D.new()
-		ribbon.mesh = Buddy.soft_box(ribbon_size, 5.0, 4)
-		ribbon.material_override = ribbon_material
-		visual.add_child(ribbon)
-	# A little glossy bow on top.
-	for side in [-1.0, 1.0]:
-		var loop := MeshInstance3D.new()
-		var sphere := SphereMesh.new()
-		sphere.radius = size.x * 0.16
-		sphere.height = size.x * 0.2
-		loop.mesh = sphere
-		loop.material_override = ribbon_material
-		loop.position = Vector3(side * size.x * 0.14, size.y / 2.0 + 0.08, 0)
-		loop.rotation.z = side * 0.5
-		visual.add_child(loop)
 
 	_tape_material = StandardMaterial3D.new()
 	_tape_material.albedo_color = Color(0.92, 0.86, 0.62, 0.9)

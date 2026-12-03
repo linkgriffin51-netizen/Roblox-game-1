@@ -1,26 +1,21 @@
 extends Node3D
-# The moat round the house, with simulated water (ported from the Roblox water engine):
-#  - the surface rolls with layered waves and is drawn by moat_water.gdshader;
-#  - ripples are a real wave simulation on a grid (here, on the CPU): they spread out,
-#    bounce off the banks and die away, and are handed to the shader as a height map;
-#  - wading makes a wake, jumping in makes a splash (rings plus flying droplets);
-#  - in the water you move more slowly and your footsteps go quiet.
-# The bridge (assets/Bridge.glb) crosses it from the house's door.
+# The moat round the house. The water is only DRAWN, not simulated (that keeps it light for
+# older laptops):
+#  - the surface rolls with layered waves, foam and shine, all on the graphics card
+#    (shaders/moat_water.gdshader);
+#  - you can wade through it: in the water you move more slowly, and the water sounds play
+#    (sloshing steps, splashes, climbing out);
+#  - jumping in makes a splash of flying droplets.
+# There are no ripples or wake any more. The bridge (assets/Bridge.glb) crosses it from the
+# house's door.
 
 const MoatShape := preload("res://scripts/moat_shape.gd")
 const House := preload("res://scripts/house.gd")
 const WATER_SHADER := preload("res://shaders/moat_water.gdshader")
 const BRIDGE_PATH := "res://assets/Bridge.glb"
 
-# Ripple simulation (same numbers as the Roblox engine).
+# The size of the drawn water.
 const SIM_HALF := 43.0
-const SIM_CELL := 1.25
-const RIPPLE_SPEED := 11.0      # studs per second
-const RIPPLE_STEP := 1.0 / 30.0
-const RIPPLE_DAMPING := 0.985
-const RIPPLE_LIMIT := 1.2
-const WAKE_STRENGTH := 0.05     # per sim step, at walking speed
-const AWAKE_STEPS := 600       # the ripples sleep this many steps after the last disturbance (they've died away by then)
 const MESH_CELL := 0.6          # detail of the drawn surface
 
 # The bridge, as in build_bridge.py (game coordinates: it runs toward -Z).
@@ -34,104 +29,26 @@ const RAIL_X := 3.15
 
 var player: CharacterBody3D
 
-var _count := 0
-var _h := PackedFloat32Array()
-var _hp := PackedFloat32Array()
-var _active := PackedInt32Array()
-var _image: Image
-var _texture: ImageTexture
 var _material: ShaderMaterial
-var _step_time := 0.0
-var _awake := 0              # steps left before the still water goes to sleep
 var _was_in_water := false
 var _splash: CPUParticles3D
 var _stay_max_depth := 0.0   # deepest you got since you stepped in
 
 
 func _ready() -> void:
-	_build_sim()
 	_build_surface()
 	_build_splash()
 	_build_bridge()
 
 
-# ---------------------------------------------------------------------------
-# Ripple simulation
-# ---------------------------------------------------------------------------
-func _build_sim() -> void:
-	_count = int(ceil(SIM_HALF * 2.0 / SIM_CELL)) + 1
-	_h.resize(_count * _count)
-	_hp.resize(_count * _count)
-	_h.fill(0.0)
-	_hp.fill(0.0)
-	for j in range(1, _count - 1):
-		for i in range(1, _count - 1):
-			var x := -SIM_HALF + i * SIM_CELL
-			var z := -SIM_HALF + j * SIM_CELL
-			if MoatShape.is_water(x, z):
-				_active.append(j * _count + i)
-	_image = Image.create_from_data(_count, _count, false, Image.FORMAT_RF, _h.to_byte_array())
-	_texture = ImageTexture.create_from_image(_image)
-
-
-func _index_at(x: float, z: float) -> int:
-	var i := int(round((x + SIM_HALF) / SIM_CELL))
-	var j := int(round((z + SIM_HALF) / SIM_CELL))
-	if i < 1 or j < 1 or i >= _count - 1 or j >= _count - 1:
-		return -1
-	return j * _count + i
-
-
-# Push the water down at a point (a stone dropping in). Bigger = bigger rings.
-func ripple(x: float, z: float, strength: float) -> void:
-	var index := _index_at(x, z)
-	if index < 0 or not MoatShape.is_water(x, z):
-		return
-	var s := clampf(strength, 0.0, 1.5)
-	_awake = AWAKE_STEPS
-	_h[index] -= s
-	for offset in [-1, 1, -_count, _count]:
-		_h[index + offset] -= s * 0.5
-
-
-func _step_ripples() -> void:
-	var c2 := pow(RIPPLE_SPEED * RIPPLE_STEP / SIM_CELL, 2.0)
-	var h := _h
-	var hp := _hp
-	var stride := _count
-	for index in _active:
-		var here := h[index]
-		var lap := h[index - 1] + h[index + 1] + h[index - stride] + h[index + stride] - 4.0 * here
-		hp[index] = clampf((2.0 * here - hp[index] + c2 * lap) * RIPPLE_DAMPING, -RIPPLE_LIMIT, RIPPLE_LIMIT)
-	_h = hp
-	_hp = h
-
-
-# The water's height (resting level plus ripples) at a point.
-func level_at(x: float, z: float) -> float:
-	var index := _index_at(x, z)
-	return MoatShape.WATER_Y + (_h[index] if index >= 0 else 0.0)
+# The water's height at a point. The surface is only drawn (the waves run on the graphics
+# card, see shaders/moat_water.gdshader): nothing is simulated, so it's always the resting level.
+func level_at(_x: float, _z: float) -> float:
+	return MoatShape.WATER_Y
 
 
 func _physics_process(delta: float) -> void:
 	_interact(delta)
-	_step_time = minf(_step_time + delta, RIPPLE_STEP * 4.0)
-	var stepped := false
-	while _step_time >= RIPPLE_STEP:
-		_step_time -= RIPPLE_STEP
-		if _awake <= 0:
-			continue   # still water: nothing to work out
-		_step_ripples()
-		stepped = true
-		_awake -= 1
-		if _awake == 0:
-			# The ripples have died away (to less than a thousandth of a stud): make the water
-			# perfectly flat and stop working on it until something disturbs it again.
-			_h.fill(0.0)
-			_hp.fill(0.0)
-	if stepped:
-		_image.set_data(_count, _count, false, Image.FORMAT_RF, _h.to_byte_array())
-		_texture.update(_image)
 
 
 # ---------------------------------------------------------------------------
@@ -151,15 +68,9 @@ func _interact(delta: float) -> void:
 	if in_water and not _was_in_water:
 		# Jumping or falling in: a splash, bigger the faster you land.
 		var speed := maxf(-player.velocity.y, 6.0)
-		ripple(p.x, p.z, clampf(speed / 30.0, 0.4, 1.4))
 		_splash_at(Vector3(p.x, MoatShape.WATER_Y, p.z), speed)
 		if player.has_method("water_splash"):
 			player.water_splash(speed)
-	elif in_water:
-		# Wading: a wake behind you.
-		var flat := Vector2(player.velocity.x, player.velocity.z).length()
-		if flat > 1.0:
-			ripple(p.x, p.z, WAKE_STRENGTH * flat / 16.0 * delta * 30.0)
 	if _was_in_water and not in_water and player.has_method("water_exit"):
 		player.water_exit(_stay_max_depth)
 	_was_in_water = in_water
@@ -201,12 +112,6 @@ func _splash_at(where: Vector3, speed: float) -> void:
 	_splash.global_position = where
 	_splash.initial_velocity_max = clampf(speed * 0.45, 8.0, 16.0)
 	_splash.restart()
-	# Droplets falling back make a few small rings around the splash.
-	for i in 6:
-		var angle := randf() * TAU
-		var r := randf_range(1.0, 3.5)
-		get_tree().create_timer(randf_range(0.45, 0.9)).timeout.connect(func() -> void:
-			ripple(where.x + cos(angle) * r, where.z + sin(angle) * r, 0.25))
 
 
 # ---------------------------------------------------------------------------
@@ -245,10 +150,6 @@ func _build_surface() -> void:
 
 	_material = ShaderMaterial.new()
 	_material.shader = WATER_SHADER
-	_material.set_shader_parameter("ripple_map", _texture)
-	_material.set_shader_parameter("sim_origin", -SIM_HALF)
-	_material.set_shader_parameter("sim_cell", SIM_CELL)
-	_material.set_shader_parameter("sim_count", float(_count))
 	_material.set_shader_parameter("center", MoatShape.CENTER)
 	_material.set_shader_parameter("squareness", MoatShape.SQUARENESS)
 	_material.set_shader_parameter("water_edge", MoatShape.WATER_EDGE)
