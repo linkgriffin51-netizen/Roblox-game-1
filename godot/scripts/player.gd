@@ -42,6 +42,7 @@ const CLICK_DRAG_LIMIT := 6.0    # a press that moves less than this many pixels
 
 # The character.
 const MODEL_PATH := "res://assets/Buddy.glb"
+const BreathPuffs := preload("res://scripts/breath_puffs.gd")
 const BUDDY_SHADER := preload("res://shaders/buddy_glass.gdshader")
 const MODEL_SCALE := 0.8
 # Gliding: he doesn't hop along, he slides, tipping forward into his movement.
@@ -169,6 +170,10 @@ func _ready() -> void:
 	floor_snap_length = 0.5
 	_load_sounds()
 	_place_camera()
+	var puffs := BreathPuffs.new()   # little puffs of air from his mouth when he's out of breath
+	puffs.name = "BreathPuffs"
+	puffs.player = self
+	add_child(puffs)
 
 
 # His body colour (a cosmetic from the shop). Gray until you buy something.
@@ -322,6 +327,14 @@ func _carry_load() -> float:
 func right_hand_node() -> Node3D:
 	for part in _parts:
 		if part[5] == "hand" and float(part[6]) < 0.0:
+			return part[0]
+	return null
+
+
+# His head (the breath puffs come out of the front of it).
+func head_node() -> Node3D:
+	for part in _parts:
+		if part[5] == "head":
 			return part[0]
 	return null
 
