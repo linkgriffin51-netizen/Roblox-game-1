@@ -1,12 +1,16 @@
 shader_type spatial;
 // The moat's water (ported from the Roblox water engine's lake surface):
 //  - layered Gerstner waves (a long swell plus shorter waves at other angles),
-//  - (no simulated ripples: only the waves below are drawn),
+//  - ripples from the simulation on the CPU (passed in as a height texture),
 //  - calm, pale water near the banks and deep blue in the middle,
 //  - white foam on crests, in ripples and in a soft line along the shore,
 //  - clearer looking straight down, more mirror-like at a low angle.
 render_mode blend_mix, depth_draw_always, cull_disabled, specular_schlick_ggx;
 
+uniform sampler2D ripple_map : filter_linear, repeat_disable;
+uniform float sim_origin = -43.0;    // world x/z of the map's first texel
+uniform float sim_cell = 1.25;       // studs per texel
+uniform float sim_count = 70.0;      // texels across
 
 uniform vec4 shallow_color : source_color = vec4(0.48, 0.86, 0.9, 1.0);
 uniform vec4 deep_color : source_color = vec4(0.06, 0.36, 0.62, 1.0);
@@ -33,6 +37,11 @@ varying float v_depth;
 float moat_distance(vec2 p) {
 	float r = pow(pow(abs(p.x), squareness) + pow(abs(p.y), squareness), 1.0 / squareness);
 	return abs(r - center);
+}
+
+float ripple_at(vec2 p) {
+	vec2 uv = (p - vec2(sim_origin)) / (sim_cell * sim_count) + vec2(0.5 / sim_count);
+	return textureLod(ripple_map, uv, 0.0).r;
 }
 
 void vertex() {
@@ -63,11 +72,15 @@ void vertex() {
 		nsum.y += q * wa * s;
 	}
 	offset.y *= fade;
-	VERTEX += offset;
-	NORMAL = normalize(vec3(-nsum.x * fade, 1.0 - nsum.y * fade, -nsum.z * fade));
+	float ripple = ripple_at(p0);
+	float e = sim_cell;
+	float sx = (ripple_at(p0 + vec2(e, 0.0)) - ripple_at(p0 - vec2(e, 0.0))) / (2.0 * e);
+	float sz = (ripple_at(p0 + vec2(0.0, e)) - ripple_at(p0 - vec2(0.0, e))) / (2.0 * e);
+	VERTEX += offset + vec3(0.0, ripple, 0.0);
+	NORMAL = normalize(vec3(-nsum.x * fade - sx, 1.0 - nsum.y * fade, -nsum.z * fade - sz));
 	v_fade = fade;
-	v_ripple = 0.0;   // (there are no simulated ripples any more)
-	v_height = offset.y;
+	v_ripple = ripple;
+	v_height = offset.y + ripple;
 }
 
 void fragment() {
