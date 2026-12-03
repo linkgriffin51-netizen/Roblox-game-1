@@ -22,7 +22,7 @@ const HOLD_GRAVITY := 108.0   # rising while Space is held
 const CUT_GRAVITY := 314.0    # rising after Space is let go (a small hop)
 const FALL_GRAVITY := 235.0   # coming down
 const COYOTE_TIME := 0.08     # you can still jump this long after walking off an edge
-const JUMP_BUFFER := 0.10     # a press just before landing still counts
+const JUMP_BUFFER := 0.15     # a press just before landing still counts
 const STAND_HEIGHT := 5.0
 const CROUCH_HEIGHT := 3.8
 const RADIUS := 1.0
@@ -123,6 +123,7 @@ var _step_distance := 0.0
 var _was_on_floor := true
 var _coyote := 0.0
 var _jump_buffer := 0.0
+var _jump_held := false       # the jump button / Space is held (holding = a higher jump)
 var _fall_speed := 0.0
 var stamina := 1.0               # 0 - 1 (shown by the green bar, bottom left)
 var exhausted := false           # ran out: can't run until it's back above RUN_AGAIN_AT
@@ -218,6 +219,26 @@ func _add_inputs() -> void:
 			InputMap.action_add_event(action, event)
 
 
+# The Jump button (touch_controls.gd) calls these straight away; Space does the same.
+# Tap = a small hop, hold = higher (gentle gravity on the way up while it's held).
+func press_jump() -> void:
+	_jump_buffer = JUMP_BUFFER
+	_jump_held = true
+
+
+func release_jump() -> void:
+	_jump_held = false
+
+
+# (Space is caught here, before any on-screen button that has focus can swallow it)
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and not event.echo and event.is_action("jump"):
+		if event.pressed:
+			press_jump()
+		else:
+			release_jump()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if touch_mode and event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
 		return   # (on a touchscreen, touch_controls.gd turns the camera and sends the taps)
@@ -291,10 +312,9 @@ func _physics_process(delta: float) -> void:
 
 	var on_floor := is_on_floor()
 	_coyote = COYOTE_TIME if on_floor else _coyote - delta
-	if Input.is_action_just_pressed("jump"):
-		_jump_buffer = JUMP_BUFFER
-	else:
-		_jump_buffer -= delta
+	# (the press itself is caught the moment it happens, in press_jump(), so even the
+	# quickest tap is never missed between physics ticks)
+	_jump_buffer -= delta
 	if on_floor:
 		velocity.y = maxf(velocity.y, 0.0)
 	if _jump_buffer > 0.0 and _coyote > 0.0 and not crouched and carrying == null and not input_locked:
@@ -305,7 +325,7 @@ func _physics_process(delta: float) -> void:
 	if not on_floor or velocity.y > 0.0:
 		var gravity := FALL_GRAVITY
 		if velocity.y > 0.0:
-			gravity = HOLD_GRAVITY if Input.is_action_pressed("jump") else CUT_GRAVITY
+			gravity = HOLD_GRAVITY if _jump_held else CUT_GRAVITY
 		velocity.y -= gravity * delta
 	_fall_speed = -velocity.y
 	move_and_slide()

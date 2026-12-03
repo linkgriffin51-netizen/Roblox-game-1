@@ -215,7 +215,9 @@ func _press_button(i: int, finger: int) -> void:
 		var click: AudioStreamPlayer = _clicks[b["name"]]
 		click.pitch_scale = randf_range(0.97, 1.03)
 		click.play()
-	if b["name"] == "interact":
+	if b["name"] == "jump":
+		player.press_jump()   # (straight to the player: a pretend key could be missed)
+	elif b["name"] == "interact":
 		if world:
 			world.interact()
 	elif b["name"] == "item":
@@ -235,7 +237,9 @@ func _press_button(i: int, finger: int) -> void:
 func _release_button(i: int) -> void:
 	var b: Dictionary = _buttons[i]
 	b["finger"] = -1
-	if b["name"] == "item":
+	if b["name"] == "jump":
+		player.release_jump()
+	elif b["name"] == "item":
 		if gravity_gun:
 			gravity_gun.touch_firing = false
 		_crosshair.visible = false
