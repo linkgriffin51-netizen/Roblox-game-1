@@ -12,7 +12,7 @@ A third-person game set on a frutiger aero blue platform in the sky, made with [
 | Move | Put your thumb down anywhere on the left part of the screen and push the joystick |
 | Run | Push the joystick all the way to the edge (the knob turns green) |
 | Camera | Drag anywhere else on the screen |
-| Jump | Jump button: tap for a small hop, hold for a bigger one (Jump and Interact make a soft click; the joystick is silent) |
+| Jump | Jump button: tap for a small hop, hold for a bigger one (Jump and Interact make the same soft click; the jump itself is silent, and so is the joystick) |
 | Item | The button left of Jump: Light (lantern), Swing (racket) or hold Beam (gravity gun, aimed at the ring in the middle) |
 | Hotbar | Tap a slot to pick it, tap again to put it away |
 | Inventory orb | Tap the glass button top right. Drag to spin; tap an item to send it to the hotbar |
@@ -34,7 +34,7 @@ Fall off the platform and you wake up back on it.
 - Every house in the town has a customer sitting on the porch bench: the same glossy buddy, each in a different colour (pink, purple, yellow, red, teal, lime). They bob gently and turn to watch you when you walk by. No dialogue yet.
 - The town has its own lively, instrumental Frutiger Aero "shopping mall" soundtrack (about 3 minutes, looping). The hub's soundtrack stops when you drive to town and fades back when you come home.
 - Deliveries: at the truck in town, take a package. Each has a random weight (up to 100 lbs) and colour; heavier ones slow you down, drain stamina faster when you run, and you can't jump while carrying. Run out of stamina and it tumbles to the ground (a damage point; it survives three tumbles and bursts on the fourth); pick it up again. Press Tab to set it down on purpose with a timing skill check (heavier = smaller green zone). Bring it to a customer on their porch and they pay you stars for speed and condition. Each visit the truck has as many packages as houses plus four; you're told when everyone's served, or when you've run out.
-- A green stamina bar (bottom left) drains while you run (Shift) and refills when you don't. Stop early and it starts refilling almost straight away; run it completely dry and you can't run until it has refilled a little, after a longer wait.
+- Running is free and endless when your hands are empty. The green stamina bar (bottom left) only drains while you carry a package (faster when you run, and faster with heavier boxes); run it dry and the package tumbles.
 - Water sounds: wading makes light sloshing steps (deeper water and running make them heavier and lower), hopping in makes a small splash, and dropping in from high up makes a big heavy one. Climbing out of deep water pours off you.
 - Stars are the money: little green glossy glass stars, shown top left. The first time you talk to the buddy he says "Here, this will give you a head start." and 50 stars fly from him to you (saved, so only once). Talk to him again and he opens his shop: glossy glass cards for body colours (blue, green, orange, 15 stars each). What you buy goes in your wardrobe (I) and changes your buddy's colour.
 - A moat round the house with simulated water (ported from the Roblox water engine): rolling waves, ripples that spread and bounce off the banks, a wake when you wade, splashes when you jump in, foam and depth colour. You can wade in (it slows you down) and walk out up the gentle banks.

@@ -1,16 +1,17 @@
 """Cut the touch-button clicks out of the ElevenLabs takes (text-to-sound v2, prompt:
 "A single satisfying soft rounded UI button click, gentle glossy plastic bubble pop-tap,
 warm and muted, very short, clean, no reverb, no music"; 4 takes, click_A-D.mp3).
-Each take holds a few separate taps; we keep one soft, round one per button:
-  button_jump.ogg     <- click_D, the tap at 0.42 s (deep and soft, ~360 Hz centre)
-  button_interact.ogg <- click_A, the tap at 0.37 s (a touch brighter, ~1.4 kHz centre)
+Each take holds a few separate taps. The user liked the Interact one best, so Jump and
+Interact both play it now:
+  button_interact.ogg <- click_A, the tap at 0.37 s (~1.4 kHz centre)
+(Jump used to have its own, click_D's tap at 0.42 s; add it back to CUTS to remake it.)
 Run from the repo root: python3 assets/source/button_sfx/make_button_sfx.py"""
 import subprocess, numpy as np, os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "..", "godot", "assets", "sfx")
 RATE = 44100
-CUTS = {"button_jump": ("click_D.mp3", 0.39, 0.60), "button_interact": ("click_A.mp3", 0.345, 0.56)}
+CUTS = {"button_interact": ("click_A.mp3", 0.345, 0.56)}
 
 for name, (src, a, b) in CUTS.items():
     raw = subprocess.run(["ffmpeg", "-v", "quiet", "-i", os.path.join(HERE, src), "-ac", "1", "-ar", str(RATE),

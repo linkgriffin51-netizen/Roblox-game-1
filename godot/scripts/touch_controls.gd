@@ -52,11 +52,11 @@ static func wanted() -> bool:
 
 
 func _ready() -> void:
-	# Jump and Interact make a soft, rounded click (ElevenLabs takes, cut by
-	# assets/source/button_sfx/make_button_sfx.py).
+	# Jump and Interact make the same soft, rounded click (an ElevenLabs take, cut by
+	# assets/source/button_sfx/make_button_sfx.py; the user liked it best).
 	for button in ["jump", "interact"]:
 		var click := AudioStreamPlayer.new()
-		click.stream = load("res://assets/sfx/button_%s.ogg" % button)
+		click.stream = load("res://assets/sfx/button_interact.ogg")
 		click.volume_db = -8.0
 		click.bus = "Master"
 		add_child(click)

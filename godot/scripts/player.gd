@@ -23,7 +23,6 @@ const CUT_GRAVITY := 314.0    # rising after Space is let go (a small hop)
 const FALL_GRAVITY := 235.0   # coming down
 const COYOTE_TIME := 0.08     # you can still jump this long after walking off an edge
 const JUMP_BUFFER := 0.10     # a press just before landing still counts
-const JUMP_VOLUME_DB := -9.0
 const STAND_HEIGHT := 5.0
 const CROUCH_HEIGHT := 3.8
 const RADIUS := 1.0
@@ -123,8 +122,6 @@ var _step_distance := 0.0
 var _was_on_floor := true
 var _coyote := 0.0
 var _jump_buffer := 0.0
-var _jump_sound: AudioStream
-var _jump_player: AudioStreamPlayer
 var _fall_speed := 0.0
 var stamina := 1.0               # 0 - 1 (shown by the green bar, bottom left)
 var exhausted := false           # ran out: can't run until it's back above RUN_AGAIN_AT
@@ -299,7 +296,6 @@ func _physics_process(delta: float) -> void:
 		velocity.y = JUMP_SPEED
 		_jump_buffer = 0.0
 		_coyote = 0.0
-		_play_jump()
 	# Gravity: gentle while you hold Space on the way up, firm once you let go.
 	if not on_floor or velocity.y > 0.0:
 		var gravity := FALL_GRAVITY
@@ -368,10 +364,12 @@ func release() -> Node3D:
 
 # Running costs stamina; resting gives it back (after a pause, longer if you ran dry).
 func _update_stamina(delta: float, moving: bool) -> void:
+	if carrying == null:
+		exhausted = false   # (empty-handed you never get out of breath: running is free)
 	sprinting = Input.is_action_pressed("sprint") and moving and not crouched and not exhausted
 	var heft := _carry_load()
 	var before := stamina
-	if sprinting:
+	if sprinting and carrying:
 		# Running costs the most (a heavy package makes it cost up to 3 times more).
 		var drain := STAMINA_DRAIN * (1.0 + CARRY_DRAIN * heft if carrying else 1.0)
 		stamina = maxf(stamina - drain * delta, 0.0)
@@ -381,7 +379,7 @@ func _update_stamina(delta: float, moving: bool) -> void:
 		# in proportion to its weight (but much more slowly than running).
 		stamina = maxf(stamina - CARRY_HOLD_DRAIN * heft * delta, 0.0)
 		_regen_wait = REGEN_DELAY
-	elif _regen_wait > 0.0:
+	elif _regen_wait > 0.0 and not sprinting:
 		_regen_wait -= delta
 	else:
 		stamina = minf(stamina + STAMINA_REGEN * delta, 1.0)
@@ -526,10 +524,6 @@ func _place_camera() -> void:
 # Footsteps
 # ---------------------------------------------------------------------------
 func _load_sounds() -> void:
-	if ResourceLoader.exists("res://assets/sfx/jump.ogg"):
-		_jump_sound = load("res://assets/sfx/jump.ogg")
-	_jump_player = AudioStreamPlayer.new()
-	add_child(_jump_player)
 	_load_water_sounds()
 	# The soft rush of air while he runs (loops while you run).
 	if ResourceLoader.exists(WHOOSH_PATH):
@@ -616,15 +610,6 @@ func _play_wade_step(depth: float, sprinting: bool) -> void:
 	if crouched:
 		volume -= 6.0
 	_play_water(_wade_sounds[index], volume + randf_range(-1.0, 1.0), pitch * randf_range(0.94, 1.08))
-
-
-func _play_jump() -> void:
-	if _jump_sound == null:
-		return
-	_jump_player.stream = _jump_sound
-	_jump_player.volume_db = JUMP_VOLUME_DB
-	_jump_player.pitch_scale = randf_range(0.97, 1.05)
-	_jump_player.play()
 
 
 func _update_move_sounds(delta: float, moving: bool) -> void:
