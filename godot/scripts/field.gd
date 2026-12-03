@@ -13,6 +13,7 @@ const RIM_START := 220.0     # the big hills round the edge begin here
 const RIM_HEIGHT := 70.0
 
 const MoatShape := preload("res://scripts/moat_shape.gd")
+const StonePath := preload("res://scripts/stone_path.gd")
 const INNER_HALF := 52.0     # round the house the ground is finer (1 stud), with the moat dug in
 const INNER_STEP := 1.0
 const BED_COLOR := Color8(176, 214, 196)  # pale sandy aqua under the water
@@ -133,6 +134,12 @@ func _build() -> void:
 
 	_build_inner(body)
 
+	# The winding stone path from the bridge out into the mountains (it follows surface_at).
+	var path := StonePath.new()
+	path.name = "StonePath"
+	path.field = self
+	add_child(path)
+
 	# Invisible walls just inside the edge.
 	for side in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
 		var wall := CollisionShape3D.new()
@@ -205,3 +212,36 @@ func _inner_height(x: float, z: float) -> float:
 	if pow(pow(absf(x), 6.0) + pow(absf(z), 6.0), 1.0 / 6.0) < 18.3:
 		return -3.0
 	return minf(height_at(x, z), MoatShape.ground_at(x, z))
+
+
+# The height of the ground exactly as it is DRAWN (the grass meshes are flat triangles between
+# grid points, so this can be a little off height_at between them). Things laid on the grass,
+# like the stone path, use it so they never sink into it or float above it.
+func surface_at(x: float, z: float) -> float:
+	if absf(x) < INNER_HALF and absf(z) < INNER_HALF:
+		return _on_grid(x, z, INNER_STEP, -INNER_HALF, true)
+	return _on_grid(x, z, STEP, -SIZE / 2.0, false)
+
+
+# Height inside one grid cell, split into two triangles the same way the meshes are
+# ((i+1, j) - (i, j+1) is the diagonal).
+func _on_grid(x: float, z: float, step: float, origin: float, inner: bool) -> float:
+	var gx := (x - origin) / step
+	var gz := (z - origin) / step
+	var i := floorf(gx)
+	var j := floorf(gz)
+	var u := gx - i
+	var v := gz - j
+	var x0 := origin + i * step
+	var z0 := origin + j * step
+	var h00 := _grid_height(x0, z0, inner)
+	var h10 := _grid_height(x0 + step, z0, inner)
+	var h01 := _grid_height(x0, z0 + step, inner)
+	if u + v <= 1.0:
+		return h00 + u * (h10 - h00) + v * (h01 - h00)
+	var h11 := _grid_height(x0 + step, z0 + step, inner)
+	return h11 + (1.0 - u) * (h01 - h11) + (1.0 - v) * (h10 - h11)
+
+
+func _grid_height(x: float, z: float, inner: bool) -> float:
+	return _inner_height(x, z) if inner else height_at(x, z)
