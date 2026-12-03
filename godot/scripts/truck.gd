@@ -8,6 +8,7 @@ signal travel_requested
 const MODEL_PATH := "res://assets/Truck.glb"
 const AeroPalette := preload("res://scripts/aero_palette.gd")
 const House := preload("res://scripts/house.gd")
+const MeshMerge := preload("res://scripts/mesh_merge.gd")
 const CLICK_RANGE := 22.0
 const WHEEL_LIFT := 0.04   # raise the model so the tyres rest ON the ground instead of sinking in
 
@@ -26,6 +27,7 @@ func _ready() -> void:
 		_model.position.y = WHEEL_LIFT   # (the tyres reach 2 cm below the model's base)
 		House.style(_model)
 		AeroPalette.paint_truck(_model)   # (blue, white and Aero green)
+		MeshMerge.merge(_model)   # (parked: its pieces never move on their own)
 	# Solid: a box round the body (front is +X).
 	var body := StaticBody3D.new()
 	add_child(body)

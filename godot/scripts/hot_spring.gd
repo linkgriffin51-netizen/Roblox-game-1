@@ -10,6 +10,7 @@ extends Node3D
 const Shape := preload("res://scripts/hot_spring_shape.gd")
 const WATER_SHADER := preload("res://shaders/hot_spring_water.gdshader")
 const WISP_SHADER := preload("res://shaders/steam_wisp.gdshader")
+const MeshMerge := preload("res://scripts/mesh_merge.gd")
 const PATCH_LIFT := 0.03       # the fine ground sits this much above the field's (no flicker)
 const PATCH_STEP := 0.5
 const BED := Color8(96, 150, 146)         # soft mineral teal-grey under the water
@@ -35,6 +36,7 @@ var _steam: MultiMesh
 var _cloud: MultiMesh
 var _cloud_pieces: Array = []  # [angle, radius, height, width, tall, seed, speed]
 var _time := 0.0
+var _watch: VisibleOnScreenNotifier3D   # the steam only moves while the spring is in view
 
 
 func _ready() -> void:
@@ -52,6 +54,10 @@ func _ready() -> void:
 	# Let the steam get going before anyone sees it.
 	for i in 120:
 		_update(1.0 / 30.0)
+	# A box round the pool, its steam and its cloud: is any of it on the screen?
+	_watch = VisibleOnScreenNotifier3D.new()
+	_watch.aabb = AABB(Vector3(Shape.CENTER.x - 14.0, Shape.water_y() - 2.0, Shape.CENTER.y - 14.0), Vector3(28.0, 20.0, 28.0))
+	add_child(_watch)
 
 
 # How deep the player is in the spring (0 = not in it), and the water's height.
@@ -73,7 +79,9 @@ func _find_water_radius() -> float:
 
 
 func _process(delta: float) -> void:
-	_update(delta)
+	# (nothing to move while the spring is off the screen: it carries on when you look again)
+	if _watch.is_on_screen():
+		_update(delta)
 
 
 # ---------------------------------------------------------------------------
@@ -171,6 +179,17 @@ func _build_rocks() -> void:
 	body.name = "Rocks"
 	add_child(body)
 	var greys := [Color8(92, 94, 98), Color8(76, 78, 82), Color8(106, 108, 112), Color8(66, 68, 72)]
+	# One material per grey (not one per rock), and the rocks of one grey are drawn as one mesh.
+	var materials := []
+	for grey in greys:
+		var material := StandardMaterial3D.new()
+		material.albedo_color = grey
+		material.roughness = 0.5
+		material.metallic_specular = 0.3
+		materials.append(material)
+	var rocks := Node3D.new()
+	rocks.name = "RockMeshes"
+	add_child(rocks)
 	for k in ROCK_COUNT:
 		var a := TAU * (k + rng.randf_range(-0.25, 0.25)) / ROCK_COUNT
 		if absf(wrapf(a - gap_angle, -PI, PI)) < GAP_HALF:
@@ -186,14 +205,10 @@ func _build_rocks() -> void:
 		ball.radial_segments = 20
 		ball.rings = 12
 		rock.mesh = ball
-		var material := StandardMaterial3D.new()
-		material.albedo_color = greys[rng.randi() % greys.size()]
-		material.roughness = 0.5
-		material.metallic_specular = 0.3
-		rock.material_override = material
+		rock.material_override = materials[rng.randi() % greys.size()]
 		rock.scale = size
 		rock.rotation.y = -a + rng.randf_range(-0.4, 0.4)
-		add_child(rock)
+		rocks.add_child(rock)
 		rock.global_position = Vector3(x, Shape.ground_at(x, z) + size.y * 0.22, z)
 		var hit := CollisionShape3D.new()
 		var sphere := SphereShape3D.new()
@@ -201,6 +216,7 @@ func _build_rocks() -> void:
 		hit.shape = sphere
 		body.add_child(hit)
 		hit.global_position = rock.global_position + Vector3(0, size.y * 0.05, 0)
+	MeshMerge.merge(rocks)
 
 
 # ---------------------------------------------------------------------------

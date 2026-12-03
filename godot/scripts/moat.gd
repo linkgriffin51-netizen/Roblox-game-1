@@ -11,6 +11,7 @@ extends Node3D
 
 const MoatShape := preload("res://scripts/moat_shape.gd")
 const House := preload("res://scripts/house.gd")
+const MeshMerge := preload("res://scripts/mesh_merge.gd")
 const WATER_SHADER := preload("res://shaders/moat_water.gdshader")
 const BRIDGE_PATH := "res://assets/Bridge.glb"
 
@@ -185,6 +186,7 @@ func _build_bridge() -> void:
 		bridge.name = "Bridge"
 		add_child(bridge)
 		House.style(bridge)
+		MeshMerge.merge(bridge)
 	else:
 		push_warning("Bridge model not imported yet (%s)." % BRIDGE_PATH)
 

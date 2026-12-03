@@ -11,6 +11,7 @@ const House := preload("res://scripts/house.gd")
 const AeroPalette := preload("res://scripts/aero_palette.gd")
 const Customer := preload("res://scripts/customer.gd")
 const Delivery := preload("res://scripts/delivery.gd")
+const MeshMerge := preload("res://scripts/mesh_merge.gd")
 const HOUSES_PATH := "res://assets/TownHouses.glb"
 # Each house's customer, in order of the houses: [glossy middle, deep edge].
 const CUSTOMER_COLORS := [
@@ -43,12 +44,17 @@ var wallet: Node
 var truck: Node3D
 var delivery: Node          # the package route (delivery.gd)
 var _customers: Array = []
+var _road: Node3D            # the road, its dashes and the paths (joined into a few meshes)
 
 
 func _ready() -> void:
 	add_child(TownGround.new())
+	_road = Node3D.new()
+	_road.name = "Road"
+	add_child(_road)
 	_build_road()
 	_build_houses()
+	MeshMerge.merge(_road)
 	truck = Truck.new()
 	truck.destination = "home"
 	truck.position = TRUCK_SPOT
@@ -91,7 +97,7 @@ func _slab(size: Vector3, at: Vector3, material: Material, angle := 0.0) -> Mesh
 	instance.material_override = material
 	instance.position = at
 	instance.rotation.y = angle
-	add_child(instance)
+	_road.add_child(instance)
 	return instance
 
 
@@ -120,7 +126,7 @@ func _build_road() -> void:
 		instance.mesh = disc
 		instance.material_override = road
 		instance.position = Vector3(0, 0.02, end)
-		add_child(instance)
+		_road.add_child(instance)
 
 
 func _build_houses() -> void:
@@ -156,6 +162,7 @@ func _build_houses() -> void:
 			shape.shape = mi.mesh.create_trimesh_shape()
 			body.add_child(shape)
 			shape.global_transform = mi.global_transform
+		MeshMerge.merge(model)   # (after the collision, which is made piece by piece)
 		# A customer sits on the porch bench.
 		var seat := model.get_node_or_null("PorchSeat_%d" % number) as Node3D
 		if seat:

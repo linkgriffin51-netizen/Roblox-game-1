@@ -6,6 +6,7 @@ extends Node3D
 # (on the -Z side, behind where you arrive) is open.
 
 const MODEL_PATH := "res://assets/House.glb"
+const MeshMerge := preload("res://scripts/mesh_merge.gd")
 const GLASS_SHADER := preload("res://shaders/house_glass.gdshader")
 const SCREEN_SHADER := preload("res://shaders/aero_screen.gdshader")
 const FURNITURE_PATH := "res://assets/Furniture.glb"
@@ -40,6 +41,7 @@ func _build_model() -> void:
 	add_child(house)
 
 	style(house)
+	MeshMerge.merge(house)   # (pieces that share a material are drawn as one)
 
 
 # Gives every piece of a house-style model its look, by the start of its name.
@@ -224,3 +226,4 @@ func _build_furniture() -> void:
 		if label.contains("Keys") or label.contains("Mouse") or label.contains("Orb") or label.contains("Speaker"):
 			continue
 		_add_box(body, box.size, box.get_center())
+	MeshMerge.merge(furniture)   # (after the collision boxes, which are measured piece by piece)

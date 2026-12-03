@@ -42,6 +42,8 @@ var _buttons: Array = []            # [{name, center, radius, label, key, visibl
 var _fingers := {}                  # touch index -> {kind, start, last, time, moved, button}
 var _crosshair: Control
 var _time := 0.0
+var _drawn_hash := 0          # what the controls looked like when they were last drawn
+const ITEM_LABELS := {"beam": "Beam", "swing": "Swing", "light": "Light"}
 var _driving := {}                 # actions the joystick is holding down
 var _free_click := Vector2(-1, -1)
 var _free_click_frame := -1
@@ -290,7 +292,7 @@ func _process(delta: float) -> void:
 	_set_action("sprint", 1.0 if _stick_running else 0.0)
 
 	var mode := _item_mode()
-	var labels := {"beam": "Beam", "swing": "Swing", "light": "Light"}
+	var labels := ITEM_LABELS
 	for b in _buttons:
 		var show := true
 		match b["name"]:
@@ -313,7 +315,17 @@ func _process(delta: float) -> void:
 		_crosshair.visible = false
 	if gravity_gun:
 		gravity_gun.touch_aim = _screen() * AIM_POINT
-	_stick.queue_redraw()
+	# Redraw only when something you can see has changed (not every frame).
+	var look := [_screen(), _stick_center, _stick_vector, _stick_finger >= 0, _stick_running]
+	for b in _buttons:
+		look.append(b["visible"])
+		look.append(b["label"])
+		look.append(b.get("idle", false))
+		look.append(b["finger"] >= 0)
+	var look_hash := look.hash()
+	if look_hash != _drawn_hash:
+		_drawn_hash = look_hash
+		_stick.queue_redraw()
 
 
 # (it only lets go of actions the joystick itself pressed, so a real keyboard still works too)
