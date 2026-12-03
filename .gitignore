@@ -9,3 +9,7 @@ godot/build/
 # Godot makes these itself when it imports a file (they differ per machine)
 godot/**/*.import
 godot/assets/Sofa_SofaTexture.jpg
+
+# Godot makes these on each device; a pushed copy blocks the phone's pull (see CLAUDE.md)
+godot/scripts/aero_palette.gd.uid
+godot/scripts/touch_controls.gd.uid
