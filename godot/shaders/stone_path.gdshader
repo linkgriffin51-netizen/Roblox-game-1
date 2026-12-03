@@ -9,6 +9,7 @@ shader_type spatial;
 render_mode cull_disabled;
 
 uniform float stone_size = 0.95;           // studs per stone
+uniform float path_length = 1000.0;        // stones past the end are left out (set by stone_path.gd)
 uniform float path_half = 2.3;             // stones whose centre is further out than this are left out
 uniform vec3 stone_light : source_color = vec3(0.36, 0.365, 0.375);
 uniform vec3 stone_dark : source_color = vec3(0.22, 0.225, 0.235);
@@ -75,6 +76,10 @@ void fragment() {
 	float soft_edge = -0.14 * log(soft_sum);
 	// Ragged edge: drop stones whose centre is outside the path (a little random per stone).
 	if (abs(best_point.x * stone_size) > path_half + (hash1(best_cell + 7.0) - 0.5) * 0.5) {
+		discard;
+	}
+	// ...and the last stones peter out raggedly where the path reaches the hot spring.
+	if (best_point.y * stone_size > path_length - 0.4 - hash1(best_cell + 3.0) * 2.0 * (abs(best_point.x * stone_size) / path_half)) {
 		discard;
 	}
 	float rounded = edge - 0.022;                        // (0.022 = half the gap between stones)

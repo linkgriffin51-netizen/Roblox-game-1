@@ -63,9 +63,11 @@ func _ready() -> void:
 	_hub = Node3D.new()
 	_hub.name = "Hub"
 	add_child(_hub)
-	_hub.add_child(Field.new())
+	var field := Field.new()
+	_hub.add_child(field)
 	_hub.add_child(House.new())
 	_moat = Moat.new()
+	_moat.spring = field.spring
 	_hub.add_child(_moat)
 	_buddy = Buddy.new()
 	_buddy.position = BUDDY_SPOT

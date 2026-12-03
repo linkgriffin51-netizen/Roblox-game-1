@@ -7,7 +7,7 @@ extends MeshInstance3D
 const POINTS := [                 # the route (x, z), smoothed into a curve
 	Vector2(0, -45.5), Vector2(0, -58), Vector2(5, -76), Vector2(17, -100), Vector2(14, -126),
 	Vector2(-4, -148), Vector2(-20, -172), Vector2(-18, -200), Vector2(-2, -222),
-	Vector2(16, -246), Vector2(18, -270), Vector2(8, -294),
+	Vector2(16, -246), Vector2(16, -262), Vector2(11, -272),   # (ends at the hot spring's plateau)
 ]
 const HALF_WIDTH := 2.9           # the ribbon's half-width (the stones stop a bit inside it)
 const ACROSS := 13                 # vertices across the ribbon
@@ -20,15 +20,16 @@ var field: Node                   # the field (for surface_at)
 
 func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mesh = _build_mesh(_route())
+	mesh = _build_mesh(route())
 	var material := ShaderMaterial.new()
 	material.shader = SHADER
-	material.set_shader_parameter("half_width", HALF_WIDTH)
+	material.set_shader_parameter("path_length", float(mesh.get_meta("length")))
 	material_override = material
 
 
-# The route as evenly spaced points (Catmull-Rom through POINTS).
-func _route() -> PackedVector2Array:
+# The route as evenly spaced points (Catmull-Rom through POINTS). The field also uses it, to
+# grade the ground under the path into a gentle, walkable climb.
+static func route() -> PackedVector2Array:
 	var dense := PackedVector2Array()
 	for k in POINTS.size() - 1:
 		var p0: Vector2 = POINTS[maxi(k - 1, 0)]
@@ -90,5 +91,5 @@ func _build_mesh(route: PackedVector2Array) -> ArrayMesh:
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var result := ArrayMesh.new()
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	set_meta("length", along)
+	result.set_meta("length", along)
 	return result

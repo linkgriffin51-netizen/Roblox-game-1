@@ -27,6 +27,7 @@ const BRIDGE_ARCH := 1.4
 const BRIDGE_HALF := 3.5
 const RAIL_X := 3.15
 
+var spring: Node3D          # the hot spring (field.gd makes it): wading there works like the moat
 var player: CharacterBody3D
 
 var _material: ShaderMaterial
@@ -59,8 +60,13 @@ func _interact(delta: float) -> void:
 		return
 	var p := player.global_position
 	var depth := 0.0
+	var surface := MoatShape.WATER_Y
 	if MoatShape.is_water(p.x, p.z):
 		depth = maxf(level_at(p.x, p.z) - p.y, 0.0)
+	elif spring:
+		# (the hot spring up the mountain is wadeable too)
+		depth = spring.depth_at(p)
+		surface = spring.level()
 	if player.has_method("set_water_depth"):
 		player.set_water_depth(depth)
 	# (a little slack once you're in, so bobbing at the edge doesn't count as leaving)
@@ -68,7 +74,7 @@ func _interact(delta: float) -> void:
 	if in_water and not _was_in_water:
 		# Jumping or falling in: a splash, bigger the faster you land.
 		var speed := maxf(-player.velocity.y, 6.0)
-		_splash_at(Vector3(p.x, MoatShape.WATER_Y, p.z), speed)
+		_splash_at(Vector3(p.x, surface, p.z), speed)
 		if player.has_method("water_splash"):
 			player.water_splash(speed)
 	if _was_in_water and not in_water and player.has_method("water_exit"):
