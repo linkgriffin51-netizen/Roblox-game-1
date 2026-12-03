@@ -9,6 +9,7 @@ extends CanvasLayer
 signal finished
 
 const Glass := preload("res://scripts/glass.gd")
+const AeroPalette := preload("res://scripts/aero_palette.gd")
 const House := preload("res://scripts/house.gd")
 const TRUCK_PATH := "res://assets/Truck.glb"
 const START_SOUND := "res://assets/sfx/truck_start.ogg"
@@ -112,6 +113,7 @@ func _ready() -> void:
 		_truck_model = (load(TRUCK_PATH) as PackedScene).instantiate() as Node3D
 		viewport.add_child(_truck_model)
 		House.style(_truck_model)
+		AeroPalette.paint_truck(_truck_model)
 		for wheel in _truck_model.find_children("*Wheel*", "MeshInstance3D", true, false):
 			_wheels.append(wheel)
 

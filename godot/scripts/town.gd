@@ -8,6 +8,7 @@ extends Node3D
 const TownGround := preload("res://scripts/town_ground.gd")
 const Truck := preload("res://scripts/truck.gd")
 const House := preload("res://scripts/house.gd")
+const AeroPalette := preload("res://scripts/aero_palette.gd")
 const Customer := preload("res://scripts/customer.gd")
 const Delivery := preload("res://scripts/delivery.gd")
 const HOUSES_PATH := "res://assets/TownHouses.glb"
@@ -144,6 +145,7 @@ func _build_houses() -> void:
 		var east: bool = lot[1] < 0.0   # left side of the road: porch faces east
 		model.position = Vector3(lot[1], 0.0, lot[2])
 		model.rotation.y = 0.0 if east else PI
+		AeroPalette.paint_house(model, number)   # (blue, white and Aero green, alternating house to house)
 		add_child(model)
 		# Solid: every piece of the house (they're all soft rounded shells).
 		for mesh_instance in model.find_children("*", "MeshInstance3D", true, false):

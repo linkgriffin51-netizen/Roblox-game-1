@@ -4,7 +4,7 @@ extends CanvasLayer
 #
 #   - Left part of the screen: a floating joystick (put your thumb down anywhere there). Push
 #     it all the way to the edge to run.
-#   - Right side: Jump, Crouch, the item button (Light = lantern, Swing = racket, hold Beam =
+#   - Right side: Jump, the item button (Light = lantern, Swing = racket, hold Beam =
 #     gravity gun, aimed at the little ring in the middle of the screen) and Put down (only
 #     while carrying a package).
 #   - Top left: Pause and Wardrobe.
@@ -71,8 +71,7 @@ func _ready() -> void:
 	_root.add_child(_crosshair)
 
 	_add_button("jump", Vector2(-110, -120), 62.0, "Jump", KEY_SPACE)
-	_add_button("crouch", Vector2(-235, -70), 40.0, "Crouch", KEY_C)
-	_add_button("item", Vector2(-235, -190), 48.0, "", KEY_NONE)
+	_add_button("item", Vector2(-240, -95), 48.0, "", KEY_NONE)
 	_add_button("put", Vector2(-110, -270), 48.0, "Put\ndown", KEY_TAB)
 	_add_button("pause", Vector2(48, 108), 28.0, "II", KEY_ESCAPE, true)
 	_add_button("wardrobe", Vector2(116, 108), 28.0, "Wear", KEY_I, true)

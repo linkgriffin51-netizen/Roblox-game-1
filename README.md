@@ -13,8 +13,7 @@ A third-person game set on a frutiger aero blue platform in the sky, made with [
 | Run | Push the joystick all the way to the edge (the knob turns green) |
 | Camera | Drag anywhere else on the screen |
 | Jump | Jump button: tap for a small hop, hold for a bigger one |
-| Crouch | Crouch button |
-| Item | The button above Crouch: Light (lantern), Swing (racket) or hold Beam (gravity gun, aimed at the ring in the middle) |
+| Item | The button left of Jump: Light (lantern), Swing (racket) or hold Beam (gravity gun, aimed at the ring in the middle) |
 | Hotbar | Tap a slot to pick it, tap again to put it away |
 | Inventory orb | Tap the glass button top right. Drag to spin; tap an item to send it to the hotbar |
 | Talk / drive / packages | Tap the buddy, the truck, or the bubble at the top of the screen |

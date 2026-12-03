@@ -6,6 +6,7 @@ extends Node3D
 signal travel_requested
 
 const MODEL_PATH := "res://assets/Truck.glb"
+const AeroPalette := preload("res://scripts/aero_palette.gd")
 const House := preload("res://scripts/house.gd")
 const CLICK_RANGE := 22.0
 
@@ -22,6 +23,7 @@ func _ready() -> void:
 		_model = (load(MODEL_PATH) as PackedScene).instantiate() as Node3D
 		add_child(_model)
 		House.style(_model)
+		AeroPalette.paint_truck(_model)   # (blue, white and Aero green)
 	# Solid: a box round the body (front is +X).
 	var body := StaticBody3D.new()
 	add_child(body)
