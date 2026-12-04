@@ -1,19 +1,20 @@
 extends Node
-# The characters' "brain": the Qwen 2.5 0.5B model the user put in the repo's Releases (tag Llm).
-# It's 398 MB, too big for git, so the game downloads it once, by itself when the game starts
-# (auto_start), into the phone's own storage (user://), loads it onto the GPU (qwen_gpu.gd), and keeps a separate conversation with each character (npc_personas.gd).
+# The characters' "brain": the Gemma 3 270M model the user put in the repo's Releases (tag Llm).
+# It's 253 MB, too big for git, so the game downloads it once, by itself when the game starts
+# (auto_start), into the phone's own storage (user://), loads it onto the GPU (gemma_gpu.gd), and keeps a separate conversation with each character (npc_personas.gd).
 # The model only WORKS while the chat window is open (set_active): running it costs the phone's
 # GPU a lot, so it never runs in the background while you play.
 
 signal changed      # state / progress changed (the chat window redraws)
 
-const QwenGPU := preload("res://scripts/llm/qwen_gpu.gd")
+const GemmaGPU := preload("res://scripts/llm/gemma_gpu.gd")
 const Personas := preload("res://scripts/llm/npc_personas.gd")
-const Tokenizer := preload("res://scripts/llm/qwen_tokenizer.gd")
+const Tokenizer := preload("res://scripts/llm/gemma_tokenizer.gd")
 
-var model_url := "https://github.com/linkgriffin51-netizen/Roblox-game-1/releases/download/Llm/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf"
-const MODEL_SIZE := 397808192
-const MODEL_PATH := "user://qwen2.5-0.5b-instruct-q4_k_m.gguf"
+var model_url := "https://github.com/linkgriffin51-netizen/Roblox-game-1/releases/download/Llm/google_gemma-3-270m-it-Q4_K_M.gguf"
+const MODEL_SIZE := 253115168
+const MODEL_PATH := "user://gemma-3-270m-it-q4_k_m.gguf"
+const OLD_MODELS := ["user://qwen2.5-0.5b-instruct-q4_k_m.gguf", "user://qwen2.5-0.5b-instruct-q4_k_m.gguf.part"]
 const MAX_REPLY := 72        # words (tokens) per answer at most
 const KEEP_TURNS := 6        # how many earlier exchanges each character remembers
 
@@ -40,6 +41,10 @@ var _on_done: Callable
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS    # (the game is paused while the chat window is open)
+	# The first chat brain (Qwen, 398 MB) was replaced by Gemma: free the phone's space.
+	for old in OLD_MODELS:
+		if FileAccess.file_exists(old):
+			DirAccess.remove_absolute(old)
 	if _model_ok():
 		state = "downloaded"
 
@@ -111,8 +116,8 @@ func load_model() -> void:
 	state = "loading"
 	progress = 0.0
 	changed.emit()
-	engine = QwenGPU.new()
-	engine.name = "Qwen"
+	engine = GemmaGPU.new()
+	engine.name = "Gemma"
 	engine.running = _active
 	add_child(engine)
 	engine.load_progress.connect(func(f: float) -> void:
@@ -195,14 +200,26 @@ func _encode(text: String) -> PackedInt32Array:
 	return engine.tokenizer.encode(text)
 
 
-# The system message and the example chat of a character (the same every time).
+# Gemma's chat format: turns of "user" and "model"; the instructions (there's no system turn) go
+# at the start of the first user turn. Here the first turns are the character's example chat,
+# so the instructions + examples are the same every time and stay remembered.
+func _turn(role: String, text: String) -> String:
+	return "<start_of_turn>" + role + "\n" + text.strip_edges() + "<end_of_turn>\n"
+
+
+# The instructions and the example chat of a character (the same every time).
 func _prompt_prefix(id: String) -> PackedInt32Array:
 	var now := _now()
 	var key := id + "|" + now
 	if not _prefix_cache.has(key):
-		var text := "<|im_start|>system\n" + Personas.system_prompt(id, now) + "<|im_end|>\n"
+		var text := "<bos>"
+		var first := true
 		for ex in Personas.examples(id):
-			text += "<|im_start|>user\n" + ex[0] + "<|im_end|>\n<|im_start|>assistant\n" + ex[1] + "<|im_end|>\n"
+			var q: String = ex[0]
+			if first:
+				q = Personas.system_prompt(id, now) + "\n\n" + q
+				first = false
+			text += _turn("user", q) + _turn("model", ex[1])
 		_prefix_cache[key] = _encode(text)
 	return _prefix_cache[key]
 
@@ -210,16 +227,20 @@ func _prompt_prefix(id: String) -> PackedInt32Array:
 func _prompt(id: String, question: String) -> PackedInt32Array:
 	var prefix := _prompt_prefix(id)
 	var history: Array = _histories.get(id, [])
-	var question_ids := _encode("<|im_start|>user\n" + question + "<|im_end|>\n<|im_start|>assistant\n")
+	# (what the player typed is read as plain text: typing "<start_of_turn>" can't fool it)
+	var question_ids := _encode("<start_of_turn>user\n")
+	question_ids.append_array(engine.tokenizer.encode(question.strip_edges(), false))
+	question_ids.append_array(_encode("<end_of_turn>\n<start_of_turn>model\n"))
 	while true:
 		var ids := PackedInt32Array(prefix)
 		for turn in history:
-			ids.append_array(_encode("<|im_start|>user\n" + turn[0] + "<|im_end|>\n<|im_start|>assistant\n"))
+			ids.append_array(_encode("<start_of_turn>user\n"))
+			ids.append_array(engine.tokenizer.encode(turn[0].strip_edges(), false))
+			ids.append_array(_encode("<end_of_turn>\n<start_of_turn>model\n"))
 			ids.append_array(turn[1])
-			ids.append(Tokenizer.IM_END)
-			ids.append_array(_encode("\n"))
+			ids.append_array(_encode("<end_of_turn>\n"))
 		ids.append_array(question_ids)
-		if ids.size() + MAX_REPLY + 4 <= QwenGPU.MAXPOS or history.is_empty():
+		if ids.size() + MAX_REPLY + 4 <= GemmaGPU.MAXPOS or history.is_empty():
 			return ids
 		history = history.slice(1)    # too long to remember it all: forget the oldest exchange
 	return PackedInt32Array()
@@ -228,8 +249,8 @@ func _prompt(id: String, question: String) -> PackedInt32Array:
 func _on_token(id: int) -> void:
 	if _asking == "":
 		return
-	var stop: bool = id == Tokenizer.IM_END or id == Tokenizer.END_OF_TEXT or _reply.size() >= MAX_REPLY \
-			or engine.position() >= QwenGPU.MAXPOS - 1
+	var stop: bool = id == Tokenizer.END_OF_TURN or id == Tokenizer.EOS or _reply.size() >= MAX_REPLY \
+			or engine.position() >= GemmaGPU.MAXPOS - 1
 	if not stop:
 		_reply.append(id)
 		var piece: String = _decoder.push(id)

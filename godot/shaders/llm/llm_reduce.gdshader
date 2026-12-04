@@ -20,7 +20,10 @@ uniform int seed = 1;
 uniform int recent[64];
 uniform int n_recent = 0;
 uniform float penalty = 1.1;
-uniform int last_word = 151645;
+uniform int stop_a = 1;           // the end words may be picked (they end the answer)...
+uniform int stop_b = 106;
+uniform ivec2 ok_a = ivec2(107, 167);      // ...and these ranges of ordinary words; the rest
+uniform ivec2 ok_b = ivec2(238, 255967);   // (control words, html tags, image words) never
 uniform bool stamp = false;
 uniform int step = 0;
 
@@ -34,7 +37,8 @@ uint hash_u(uint x) {
 }
 
 float adj(int i) {
-	if (i > last_word) {
+	bool ok = i == stop_a || i == stop_b || (i >= ok_a.x && i <= ok_a.y) || (i >= ok_b.x && i <= ok_b.y);
+	if (!ok) {
 		return -1e30;
 	}
 	float l = lget(logit_row, i);

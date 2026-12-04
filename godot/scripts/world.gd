@@ -184,7 +184,7 @@ func _on_menu_finished() -> void:
 	add_child(cosmetics)
 	_buddy.shop_requested.connect(cosmetics.open_shop)
 	# Chatting with the characters in your own words (the Chat button, or C): the replies come
-	# from the Qwen language model running on the phone's GPU (scripts/llm/).
+	# from the Gemma 3 language model running on the phone's GPU (scripts/llm/).
 	npc_chat = NpcChat.new()
 	npc_chat.name = "NpcChat"
 	npc_chat.day_night = _day_night

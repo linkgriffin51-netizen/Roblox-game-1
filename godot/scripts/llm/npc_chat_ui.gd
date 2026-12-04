@@ -191,7 +191,7 @@ func _refresh() -> void:
 	_send.disabled = not is_ready or brain.busy()
 	match state:
 		"missing":
-			_status.text = "The characters' chat brain (398 MB) downloads by itself when the game starts."
+			_status.text = "The characters' chat brain (253 MB) downloads by itself when the game starts."
 		"downloading":
 			_status.text = "Downloading the chat brain... %d%%" % int(brain.progress * 100.0)
 		"downloaded", "loading":

@@ -1,9 +1,9 @@
 extends RefCounted
 # Reads the header of a GGUF model file: its settings (key -> value) and where each tensor's
 # bytes are. Only the parts the game needs are kept as real values; long arrays other than the
-# tokenizer's words and merges are skipped.
+# tokenizer's words, their scores and kinds are skipped.
 
-const KEEP_ARRAYS := ["tokenizer.ggml.tokens", "tokenizer.ggml.merges"]
+const KEEP_ARRAYS := ["tokenizer.ggml.tokens", "tokenizer.ggml.scores", "tokenizer.ggml.token_type"]
 
 var meta := {}
 var tensors := {}      # name -> {type, dims, offset (from the start of the file), size}
@@ -93,6 +93,9 @@ func _value(f: FileAccess, t: int, key: String) -> Variant:
 					else:
 						f.seek(f.get_position() + len)
 				return out
+			if key in KEEP_ARRAYS and (et == 6 or et == 5 or et == 4):
+				var raw := f.get_buffer(n * 4)
+				return raw.to_float32_array() if et == 6 else raw.to_int32_array()
 			var sizes := {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8}
 			f.seek(f.get_position() + n * sizes.get(et, 0))
 			return null

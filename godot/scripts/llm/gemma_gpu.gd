@@ -1,16 +1,16 @@
 extends Node
-# Runs the Qwen 2.5 0.5B language model on the GPU with ordinary 2D fragment shaders (only plain
+# Runs the Gemma 3 270M language model on the GPU with ordinary 2D fragment shaders (only plain
 # drawing shaders, so it works on the Compatibility renderer and in Xogot).
 #
-# How: a small off-screen SubViewport picture (1024 x 211, RGBA8, ~0.9 MB) is the model's working
+# How: a small off-screen SubViewport picture (1024 x 323, RGBA8, ~1.3 MB) is the model's working
 # memory. Every number is one pixel holding the 4 bytes of a 32-bit float. Each step of the model
 # is a ColorRect drawn over the pixels it produces, with a shader that reads earlier results from
 # the back buffer; a BackBufferCopy right after it makes those results readable by the next step.
 # (Kept small on purpose: a phone GPU saves and reloads the whole picture at every one of those
 # ~280 copies per word.) One render = one word through all 24 layers per chain.
 # The KV cache (what the model remembers of earlier words) is a SECOND picture (`_kv`, 3072 x
-# 2048, never cleared) that is drawn once per frame, after the working picture: each chain leaves
-# its word's keys/values in 6 rows of the working picture and a copy pass moves them into the KV
+# 3072, never cleared) that is drawn once per frame, after the working picture: each chain leaves
+# its word's keys/values in 9 rows of the working picture and a copy pass moves them into the KV
 # picture at the word's position. So a conversation that starts the same way as the last one only
 # pays for the new words.
 # The weights are the model file's raw bytes uploaded as RGBA8 textures; the shaders decode the
@@ -22,43 +22,51 @@ signal load_progress(fraction)
 signal token_ready(id)
 
 const Gguf := preload("res://scripts/llm/gguf.gd")
-const Tokenizer := preload("res://scripts/llm/qwen_tokenizer.gd")
+const Tokenizer := preload("res://scripts/llm/gemma_tokenizer.gd")
 
 const MAXPOS := 1024
-const D := 896
-const FF := 4864
-const LAYERS := 24
-const VOCAB := 151936
+const D := 640
+const FF := 2048
+const LAYERS := 18
+const HEADS := 4                     # query heads of 256 (one shared key/value head)
+const VOCAB := 262144
+const EMB_ROW_BYTES := 680           # Q8_0: 640 numbers
 const TEX_W := 4096                  # weight textures
 const LW := 1024                     # working picture width (long vectors wrap)
 const CHUNK := 65536                 # embedding rows per texture
-const KV_W := 3072                   # KV picture: 12 layers x (128 keys + 128 values) per band
-const KV_H := 2048                   # 2 bands of MAXPOS rows
+const KV_W := 3072                   # KV picture: 6 layers x (256 keys + 256 values) per band
+const KV_H := 3 * MAXPOS             # 3 bands of MAXPOS rows
+const KV_ROWS := 9                   # working-picture rows of new keys/values per chain
+const WINDOW := 512                  # the near ("sliding") layers look back this many words
 
 # Rows of the working picture.
 const X_ROW := 0           # residual stream
 const XN_ROW := 1          # normed
-const Q_ROW := 2
-const ATT_ROW := 3
-const H_ROW := 4           # 5 rows: feed-forward hidden
-const SC_ROW := 9          # 14 rows: attention scores
-const KVNEW_ROW := 23      # 6 rows per chain: this frame's keys/values
-const LOGIT_ROW := 47      # 149 rows
-const R1_ROW := 196        # 3 rows
-const R2_ROW := 199
-const R3_ROW := 200
-const S1V_ROW := 201       # 3 rows of values, then 3 of word numbers
-const S1I_ROW := 204
-const S2V_ROW := 207
-const S2I_ROW := 208
-const S3V_ROW := 209
-const S3I_ROW := 210       # chosen word, step, magic (what the CPU reads)
-const HEIGHT := 211
+const QR_ROW := 2          # q before its norm
+const KR_ROW := 3          # k before its norm
+const Q_ROW := 4
+const ATT_ROW := 5
+const O_ROW := 6           # attention / feed-forward output before its norm
+const H_ROW := 7           # 2 rows: feed-forward hidden
+const SC_ROW := 9          # 4 rows: attention scores
+const KVNEW_ROW := 13      # 9 rows per chain: this frame's keys/values
+const LOGIT_ROW := 49      # 256 rows
+const R1_ROW := 305        # 4 rows
+const R2_ROW := 309
+const R3_ROW := 310
+const S1V_ROW := 311       # 4 rows of values, then 4 of word numbers
+const S1I_ROW := 315
+const S2V_ROW := 319
+const S2I_ROW := 320
+const S3V_ROW := 321
+const S3I_ROW := 322       # chosen word, step, magic (what the CPU reads)
+const HEIGHT := 323
 
 const GROUP := 64
-const R1_N := (VOCAB + GROUP - 1) / GROUP      # 2374
-const R2_N := (R1_N + GROUP - 1) / GROUP       # 38
-const ROPE_BASE := 1000000.0
+const R1_N := (VOCAB + GROUP - 1) / GROUP      # 4096
+const R2_N := (R1_N + GROUP - 1) / GROUP       # 64
+const ROPE_GLOBAL := 1000000.0       # every 6th layer looks at the whole conversation
+const ROPE_LOCAL := 10000.0
 const COPIES := 4                    # most words read in one frame
 
 # Sampling (how adventurous the words are).
@@ -105,15 +113,16 @@ func load_model(path: String) -> void:
 	if not g.read(path):
 		load_failed.emit(g.error)
 		return
-	if g.meta.get("general.architecture", "") != "qwen2" or int(g.meta.get("qwen2.block_count", 0)) != LAYERS \
-			or int(g.meta.get("qwen2.embedding_length", 0)) != D:
-		load_failed.emit("this isn't the Qwen 2.5 0.5B model")
+	if g.meta.get("general.architecture", "") != "gemma3" or int(g.meta.get("gemma3.block_count", 0)) != LAYERS \
+			or int(g.meta.get("gemma3.embedding_length", 0)) != D:
+		load_failed.emit("this isn't the Gemma 3 270M model")
 		return
-	tokenizer = Tokenizer.new(g.meta["tokenizer.ggml.tokens"], g.meta["tokenizer.ggml.merges"])
+	tokenizer = Tokenizer.new(g.meta["tokenizer.ggml.tokens"], g.meta["tokenizer.ggml.scores"],
+			g.meta["tokenizer.ggml.token_type"])
 	load_progress.emit(0.05)
 	await get_tree().process_frame
 	var f := FileAccess.open(path, FileAccess.READ)
-	# The embedding table, in 3 textures of CHUNK rows.
+	# The embedding table, in 4 textures of CHUNK rows.
 	var emb: Dictionary = g.tensors["token_embd.weight"]
 	if emb.type != 8:
 		load_failed.emit("unexpected embedding format")
@@ -121,16 +130,16 @@ func load_model(path: String) -> void:
 	var start := 0
 	while start < VOCAB:
 		var rows := mini(CHUNK, VOCAB - start)
-		f.seek(emb.offset + start * 952)
-		_emb_tex.append(_texture(f.get_buffer(rows * 952)))
+		f.seek(emb.offset + start * EMB_ROW_BYTES)
+		_emb_tex.append(_texture(f.get_buffer(rows * EMB_ROW_BYTES)))
 		start += rows
 		load_progress.emit(0.05 + 0.35 * start / VOCAB)
 		await get_tree().process_frame
 	# Each layer's tensors sit together in the file: one texture per layer.
 	for l in LAYERS:
-		var names := ["attn_norm.weight", "attn_q.weight", "attn_q.bias", "attn_k.weight", "attn_k.bias",
-				"attn_v.weight", "attn_v.bias", "attn_output.weight", "ffn_norm.weight", "ffn_gate.weight",
-				"ffn_up.weight", "ffn_down.weight"]
+		var names := ["attn_norm.weight", "attn_q.weight", "attn_k.weight", "attn_v.weight", "attn_q_norm.weight",
+				"attn_k_norm.weight", "attn_output.weight", "post_attention_norm.weight", "ffn_norm.weight",
+				"ffn_gate.weight", "ffn_up.weight", "ffn_down.weight", "post_ffw_norm.weight"]
 		var lo := 1 << 62
 		var hi := 0
 		for n in names:
@@ -246,12 +255,13 @@ func _build() -> void:
 	# The head: final norm, logits, picking the next word.
 	_head = Node2D.new()
 	root.add_child(_head)
-	_pass(_head, Rect2(0, XN_ROW, D, 1), _mat("norm", {"wt": _head_tex, "in_row": X_ROW, "w_off": 0}))
+	_pass(_head, Rect2(0, XN_ROW, D, 1), _mat("norm", {"wt": _head_tex, "in_row": X_ROW, "n": D, "w_off": 0}))
 	for c in _emb_tex.size():
 		var m := _mat("logits", {"wt": _emb_tex[c], "in_row": XN_ROW, "out_row": LOGIT_ROW, "chunk_start": c * CHUNK})
 		for rect in _lin(LOGIT_ROW, c * CHUNK, mini(CHUNK, VOCAB - c * CHUNK)):
 			_pass(_head, rect, m)
-	var common := {"logit_row": LOGIT_ROW, "group": GROUP, "last_word": Tokenizer.IM_END, "max_x": 0, "max_y": R3_ROW}
+	var common := {"logit_row": LOGIT_ROW, "group": GROUP, "stop_a": Tokenizer.EOS, "stop_b": Tokenizer.END_OF_TURN,
+			"max_x": 0, "max_y": R3_ROW}
 	# [mode, in values, in word numbers, n in, out values, out word numbers (-1: none), n out]
 	var steps := [
 		[0, 0, 0, VOCAB, R1_ROW, -1, R1_N],
@@ -274,8 +284,8 @@ func _build() -> void:
 				_pass(_head, rect, m)
 	# The KV picture: per chain and band, one row copied in from the working picture.
 	for k in COPIES:
-		for band in 2:
-			var m := _mat("kvcopy", {"src": _vp.get_texture(), "src_row": KVNEW_ROW + k * 6, "band": band,
+		for band in 3:
+			var m := _mat("kvcopy", {"src": _vp.get_texture(), "src_row": KVNEW_ROW + k * KV_ROWS, "band": band,
 					"src_h": HEIGHT})
 			var r := ColorRect.new()
 			r.size = Vector2(KV_W, 1)
@@ -296,44 +306,50 @@ func _build_chain(root: Node, chain_index: int) -> Dictionary:
 	var node := Node2D.new()
 	root.add_child(node)
 	var chain := {"node": node, "layers": []}
-	chain.embed = _mat("embed", {"wt": _emb_tex[0]})
+	chain.embed = _mat("embed", {"wt": _emb_tex[0], "scale": sqrt(float(D))})
 	_pass(node, Rect2(0, X_ROW, D, 1), chain.embed)
+	var kv_row := KVNEW_ROW + chain_index * KV_ROWS
 	for l in LAYERS:
 		var g := Node2D.new()
 		node.add_child(g)
 		var t: Dictionary = _layer_t[l]
 		var tex: ImageTexture = _layer_tex[l]
-		var kx := (l % 12) * 256
-		var ky0 := (l / 12) * MAXPOS
-		var e := {}
-		_pass(g, Rect2(0, XN_ROW, D, 1), _mat("norm", {"wt": tex, "in_row": X_ROW, "w_off": t["attn_norm.weight"][0]}))
-		var qkv := []
-		for part in 3:
-			var wn: String = ["attn_q.weight", "attn_k.weight", "attn_v.weight"][part]
-			var bn: String = ["attn_q.bias", "attn_k.bias", "attn_v.bias"][part]
-			# k and v go to this chain's rows of new keys/values: layer l at number l * 256 (+128 for v).
-			var x0: int = [0, (l % 4) * 256, (l % 4) * 256 + 128][part]
-			var m := _mat("qkv", {"wt": tex, "part": part, "x0": x0, "in_row": XN_ROW, "type": t[wn][1],
-					"w_off": t[wn][0], "b_off": t[bn][0]})
-			var rect := Rect2(0, Q_ROW, D, 1) if part == 0 else Rect2(x0, KVNEW_ROW + chain_index * 6 + l / 4, 128, 1)
-			qkv.append([m] + _pass(g, rect, m))
-		e.qkv = qkv
-		var kv := {"kvt": _kv.get_texture(), "kv_h": KV_H, "new_row": KVNEW_ROW, "layer": l, "kx": kx, "ky0": ky0}
+		var e := {"global": l % 6 == 5}
+		_pass(g, Rect2(0, XN_ROW, D, 1), _mat("norm", {"wt": tex, "in_row": X_ROW, "n": D, "w_off": t["attn_norm.weight"][0]}))
+		# q (4 heads x 256), k (256) before their norms; v straight into this chain's new keys/values.
+		var kx := (l % 2) * 512
+		var ky := kv_row + l / 2
+		_pass(g, Rect2(0, QR_ROW, 1024, 1), _mat("mat", {"wt": tex, "in_row": XN_ROW, "n_in": D, "x0": 0,
+				"type": t["attn_q.weight"][1], "w_off": t["attn_q.weight"][0]}))
+		_pass(g, Rect2(0, KR_ROW, 256, 1), _mat("mat", {"wt": tex, "in_row": XN_ROW, "n_in": D, "x0": 0,
+				"type": t["attn_k.weight"][1], "w_off": t["attn_k.weight"][0]}))
+		_pass(g, Rect2(kx + 256, ky, 256, 1), _mat("mat", {"wt": tex, "in_row": XN_ROW, "n_in": D, "x0": kx + 256,
+				"type": t["attn_v.weight"][1], "w_off": t["attn_v.weight"][0]}))
+		e.qn = _mat("headnorm", {"wt": tex, "in_row": QR_ROW, "x0": 0, "w_off": t["attn_q_norm.weight"][0]})
+		_pass(g, Rect2(0, Q_ROW, 1024, 1), e.qn)
+		e.kn = _mat("headnorm", {"wt": tex, "in_row": KR_ROW, "x0": kx, "w_off": t["attn_k_norm.weight"][0]})
+		_pass(g, Rect2(kx, ky, 256, 1), e.kn)
+		var kv := {"kvt": _kv.get_texture(), "kv_h": KV_H, "new_row": KVNEW_ROW, "layer": l,
+				"kx": (l % 6) * 512, "ky0": (l / 6) * MAXPOS}
 		e.scores_mat = _mat("scores", kv.merged({"q_row": Q_ROW, "sc_row": SC_ROW}))
-		e.scores = _pass(g, Rect2(0, SC_ROW, 1, 14), e.scores_mat)
-		e.attn_mat = _mat("attn", kv.merged({"sc_row": SC_ROW, "npos": 1}))
-		_pass(g, Rect2(0, ATT_ROW, D, 1), e.attn_mat)
+		e.scores = _pass(g, Rect2(0, SC_ROW, 1, HEADS), e.scores_mat)
+		e.attn_mat = _mat("attn", kv.merged({"sc_row": SC_ROW, "npos": 1, "p_start": 0}))
+		_pass(g, Rect2(0, ATT_ROW, 1024, 1), e.attn_mat)
 		_attn_mats.append(e.scores_mat)
 		_attn_mats.append(e.attn_mat)
-		_pass(g, Rect2(0, X_ROW, D, 1), _mat("matres", {"wt": tex, "in_row": ATT_ROW, "n_in": D, "res_row": X_ROW,
+		_pass(g, Rect2(0, O_ROW, D, 1), _mat("mat", {"wt": tex, "in_row": ATT_ROW, "n_in": 1024, "x0": 0,
 				"type": t["attn_output.weight"][1], "w_off": t["attn_output.weight"][0]}))
-		_pass(g, Rect2(0, XN_ROW, D, 1), _mat("norm", {"wt": tex, "in_row": X_ROW, "w_off": t["ffn_norm.weight"][0]}))
+		_pass(g, Rect2(0, X_ROW, D, 1), _mat("normres", {"wt": tex, "in_row": O_ROW, "res_row": X_ROW, "n": D,
+				"w_off": t["post_attention_norm.weight"][0]}))
+		_pass(g, Rect2(0, XN_ROW, D, 1), _mat("norm", {"wt": tex, "in_row": X_ROW, "n": D, "w_off": t["ffn_norm.weight"][0]}))
 		var gu := _mat("gateup", {"wt": tex, "in_row": XN_ROW, "out_row": H_ROW, "type": t["ffn_gate.weight"][1],
 				"g_off": t["ffn_gate.weight"][0], "u_off": t["ffn_up.weight"][0]})
 		for rect in _lin(H_ROW, 0, FF):
 			_pass(g, rect, gu)
-		_pass(g, Rect2(0, X_ROW, D, 1), _mat("matres", {"wt": tex, "in_row": H_ROW, "n_in": FF, "res_row": X_ROW,
+		_pass(g, Rect2(0, O_ROW, D, 1), _mat("mat", {"wt": tex, "in_row": H_ROW, "n_in": FF, "x0": 0,
 				"type": t["ffn_down.weight"][1], "w_off": t["ffn_down.weight"][0]}))
+		_pass(g, Rect2(0, X_ROW, D, 1), _mat("normres", {"wt": tex, "in_row": O_ROW, "res_row": X_ROW, "n": D,
+				"w_off": t["post_ffw_norm.weight"][0]}))
 		chain.layers.append(e)
 	return chain
 
@@ -407,8 +423,8 @@ func _process(delta: float) -> void:
 	while n < limit and not _queue.is_empty() and _cached.size() < MAXPOS:
 		var e: Array = _queue.pop_front()
 		_configure(_chains[n], e[0], _cached.size())
-		for band in 2:
-			var r: ColorRect = _kv_rects[n * 2 + band]
+		for band in 3:
+			var r: ColorRect = _kv_rects[n * 3 + band]
 			r.position = Vector2(0, band * MAXPOS + _cached.size())
 			r.visible = true
 		_cached.append(e[0])
@@ -454,16 +470,21 @@ func _configure(chain: Dictionary, token: int, pos: int) -> void:
 	var embed: ShaderMaterial = chain.embed
 	embed.set_shader_parameter("wt", _emb_tex[token / CHUNK])
 	embed.set_shader_parameter("row_in_chunk", token % CHUNK)
-	var rope := PackedVector2Array()
-	for i in 32:
-		var a := pos * pow(ROPE_BASE, -float(i) / 32.0)
-		rope.append(Vector2(cos(a), sin(a)))
+	var tables := {}
+	for base in [ROPE_GLOBAL, ROPE_LOCAL]:
+		var rope := PackedVector2Array()
+		for i in 128:
+			var a := pos * pow(base, -float(i) / 128.0)
+			rope.append(Vector2(cos(a), sin(a)))
+		tables[base] = rope
 	for e in chain.layers:
-		for part in 2:
-			e.qkv[part][0].set_shader_parameter("rope", rope)
-		e.scores[0].size = Vector2(pos + 1, 14)
-		e.scores[1].rect = Rect2(0, SC_ROW, pos + 1, 14)
+		var rope: PackedVector2Array = tables[ROPE_GLOBAL if e.global else ROPE_LOCAL]
+		e.qn.set_shader_parameter("rope", rope)
+		e.kn.set_shader_parameter("rope", rope)
+		e.scores[0].size = Vector2(pos + 1, HEADS)
+		e.scores[1].rect = Rect2(0, SC_ROW, pos + 1, HEADS)
 		e.attn_mat.set_shader_parameter("npos", pos + 1)
+		e.attn_mat.set_shader_parameter("p_start", 0 if e.global else maxi(0, pos - WINDOW + 1))
 
 
 # [step, token, upside down] from the tiny picture, or [-1, 0, false] while it isn't there yet.

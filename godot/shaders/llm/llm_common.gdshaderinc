@@ -1,4 +1,4 @@
-// Shared helpers for the on-phone language model (see scripts/llm/qwen_gpu.gd).
+// Shared helpers for the on-phone language model (see scripts/llm/gemma_gpu.gd).
 // Every number lives in ONE pixel of an 8-bit RGBA picture: the four bytes of a 32-bit float.
 // A pass reads what earlier passes drew from the back buffer (`scr`) and draws its own results.
 // Weights are the model file's raw bytes uploaded as RGBA8 textures 4096 texels wide (`wt`).
