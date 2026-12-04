@@ -89,7 +89,7 @@ func _ready() -> void:
 	_add_button("interact", Vector2(-245, -72), 46.0, "Interact", KEY_NONE)
 	_add_button("chat", Vector2(-360, -72), 38.0, "Chat", KEY_NONE)
 	_add_button("item", Vector2(-250, -190), 46.0, "", KEY_NONE)
-	_add_button("put", Vector2(-110, -270), 48.0, "Put\ndown", KEY_TAB)
+	_add_button("put", Vector2(-110, -72), 48.0, "Put\ndown", KEY_TAB)
 	_add_button("pause", Vector2(48, 108), 28.0, "II", KEY_ESCAPE, true)
 	_add_button("wardrobe", Vector2(116, 108), 28.0, "Wear", KEY_I, true)
 
