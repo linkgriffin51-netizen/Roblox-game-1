@@ -195,6 +195,7 @@ func _on_menu_finished() -> void:
 	chat_ui.player = _player
 	chat_ui.sfx = _sfx
 	add_child(chat_ui)
+	npc_chat.auto_start()   # (downloads the model the first time, loads it every time)
 	# On a touchscreen (iPhone / iPad): a joystick, buttons, drag to look, tap to click.
 	if TouchControls.wanted():
 		var touch := TouchControls.new()

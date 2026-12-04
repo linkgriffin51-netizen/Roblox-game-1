@@ -17,7 +17,7 @@ A third-person game set on a frutiger aero blue platform in the sky, made with [
 | Hotbar | Tap a slot to pick it, tap again to put it away |
 | Inventory orb | Tap the glass button top right. Drag to spin; tap an item to send it to the hotbar |
 | Interact | The Interact button (bottom right, left of Jump; its label says what it will do): talk to the buddy, drive the truck, take / pick up / deliver packages. Once every house has its package (or the truck is empty), Interact at the truck drives you home. Tapping things in the world does nothing |
-| Chat | Walk up to Buddy or a customer on their porch and tap Chat (left of Interact). Type anything and they answer in their own words; the answers are made on the phone by a small AI model (a one-time 398 MB download the first time) |
+| Chat | Walk up to Buddy or a customer on their porch and tap Chat (left of Interact). Type anything and they answer in their own words; the answers are made on the phone by a small AI model (a one-time 398 MB download that starts by itself the first time you play) |
 | Put a package down | Put down button, then tap when the marker is in the green |
 | Pause / Wardrobe | The two small buttons under your star count |
 

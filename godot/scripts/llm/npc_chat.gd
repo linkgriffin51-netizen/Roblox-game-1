@@ -1,8 +1,7 @@
 extends Node
 # The characters' "brain": the Qwen 2.5 0.5B model the user put in the repo's Releases (tag Llm).
-# It's 398 MB, too big for git, so the game downloads it once (after you tap Download in the chat
-# window) into the phone's own storage (user://), loads it onto the GPU (qwen_gpu.gd) the first
-# time you chat, and keeps a separate conversation with each character (npc_personas.gd).
+# It's 398 MB, too big for git, so the game downloads it once, by itself when the game starts
+# (auto_start), into the phone's own storage (user://), loads it onto the GPU (qwen_gpu.gd), and keeps a separate conversation with each character (npc_personas.gd).
 
 signal changed      # state / progress changed (the chat window redraws)
 
@@ -43,6 +42,15 @@ func _ready() -> void:
 func _model_ok() -> bool:
 	var f := FileAccess.open(MODEL_PATH, FileAccess.READ)
 	return f != null and f.get_length() == MODEL_SIZE
+
+
+# On game start: download the model if it isn't on the phone yet (it then loads by itself),
+# or load it if it is, so chatting is ready without tapping anything.
+func auto_start() -> void:
+	if state == "missing":
+		download()
+	elif state == "downloaded":
+		load_model()
 
 
 func busy() -> bool:

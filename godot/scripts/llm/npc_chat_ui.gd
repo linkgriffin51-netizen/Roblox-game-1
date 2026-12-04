@@ -90,7 +90,7 @@ func _ready() -> void:
 	var send := _glass_button("Send", Vector2(PANEL.x - 166, 270), Vector2(146, 52), _on_send)
 	_send = send[0]
 	_send_glass = send[1]
-	var dl := _glass_button("Download chat brain (398 MB)", Vector2(120, 270), Vector2(PANEL.x - 240, 52), _on_download)
+	var dl := _glass_button("Try the download again", Vector2(120, 270), Vector2(PANEL.x - 240, 52), _on_download)
 	_download = dl[0]
 	_download_glass = dl[1]
 	_type_sound = AudioStreamPlayer.new()
@@ -163,7 +163,7 @@ func _refresh() -> void:
 	_send.disabled = not is_ready or brain.busy()
 	match state:
 		"missing":
-			_status.text = "To chat, the characters need their brain: a one-time 398 MB download (Wi-Fi is best)."
+			_status.text = "The characters' chat brain (398 MB) downloads by itself when the game starts."
 		"downloading":
 			_status.text = "Downloading the chat brain... %d%%" % int(brain.progress * 100.0)
 		"downloaded", "loading":
