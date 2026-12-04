@@ -30,6 +30,9 @@ const PerformanceMode := preload("res://scripts/performance_mode.gd")
 const Truck := preload("res://scripts/truck.gd")
 const Town := preload("res://scripts/town.gd")
 const TravelScreen := preload("res://scripts/travel_screen.gd")
+const NpcChat := preload("res://scripts/llm/npc_chat.gd")
+const NpcChatUI := preload("res://scripts/llm/npc_chat_ui.gd")
+const CHAT_RANGE := 7.0     # how close you need to be to a customer to chat
 const TRUCK_SPOT := Vector3(-17.0, -0.35, -57.0)   # left of the bridge as you come out of the house
 const HUB_RETURN_SPOT := Vector3(-8.0, 0.5, -50.0)  # where you step out of the truck at home
 const FALL_LIMIT := -70.0
@@ -42,6 +45,8 @@ var wallet: Node  # the player's stars (saved)
 var _hub: Node3D
 var _town: Node3D
 var _hub_truck: Node3D
+var npc_chat: Node        # the characters' chat brain (scripts/llm/npc_chat.gd)
+var chat_ui: CanvasLayer
 var _music: Node
 var _music_night: Node
 var _town_music: Node
@@ -178,6 +183,18 @@ func _on_menu_finished() -> void:
 	cosmetics.inventory = inventory_ui.inventory
 	add_child(cosmetics)
 	_buddy.shop_requested.connect(cosmetics.open_shop)
+	# Chatting with the characters in your own words (the Chat button, or C): the replies come
+	# from the Qwen language model running on the phone's GPU (scripts/llm/).
+	npc_chat = NpcChat.new()
+	npc_chat.name = "NpcChat"
+	npc_chat.day_night = _day_night
+	add_child(npc_chat)
+	chat_ui = NpcChatUI.new()
+	chat_ui.name = "ChatWindow"
+	chat_ui.brain = npc_chat
+	chat_ui.player = _player
+	chat_ui.sfx = _sfx
+	add_child(chat_ui)
 	# On a touchscreen (iPhone / iPad): a joystick, buttons, drag to look, tap to click.
 	if TouchControls.wanted():
 		var touch := TouchControls.new()
@@ -188,6 +205,7 @@ func _on_menu_finished() -> void:
 		touch.shop = cosmetics
 		touch.inventory_ui = inventory_ui
 		touch.pause_menu = pause_menu
+		touch.chat_ui = chat_ui
 		touch.world = self
 		touch.name = "TouchControls"
 		add_child(touch)
@@ -277,6 +295,45 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _interact_target() != "":
 			get_viewport().set_input_as_handled()
 			interact()
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_C:
+		if chat_target() != "":
+			get_viewport().set_input_as_handled()
+			open_chat()
+
+
+# ---------------------------------------------------------------------------
+# The Chat button (or C): talk to the buddy or a town customer in your own words.
+# ---------------------------------------------------------------------------
+# The id of the character you can chat with right now (npc_personas.gd), or "".
+func chat_target() -> String:
+	return _chat_who()[0]
+
+
+func open_chat() -> void:
+	var who: Array = _chat_who()
+	if who[0] != "" and chat_ui:
+		chat_ui.open(who[0], who[1])
+
+
+func _chat_who() -> Array:
+	if _travelling or _player == null or _player.input_locked or chat_ui == null or chat_ui.is_open():
+		return ["", null]
+	if not _in_town:
+		if _buddy and _buddy.is_inside_tree() and _buddy._near_player():
+			return ["buddy", _buddy]
+		return ["", null]
+	if _town == null:
+		return ["", null]
+	var best: Node3D = null
+	var best_d := CHAT_RANGE
+	for c in _town._customers:
+		var d: float = c.global_position.distance_to(_player.global_position)
+		if d < best_d:
+			best_d = d
+			best = c
+	if best == null:
+		return ["", null]
+	return ["customer_" + String(best.name).trim_prefix("Customer_"), best]
 
 
 func _process(_delta: float) -> void:

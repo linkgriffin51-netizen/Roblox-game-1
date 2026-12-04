@@ -31,6 +31,7 @@ var shop: Node
 var inventory_ui: Node
 var pause_menu: Node
 var world: Node          # (its interact() / interact_label() run the Interact button)
+var chat_ui: CanvasLayer # the chat window (the Chat button opens it; the controls hide while it's open)
 
 var _root: Control
 var _stick: Control
@@ -57,7 +58,7 @@ static func wanted() -> bool:
 func _ready() -> void:
 	# Jump and Interact make the same soft, rounded click (an ElevenLabs take, cut by
 	# assets/source/button_sfx/make_button_sfx.py; the user liked it best).
-	for button in ["jump", "interact"]:
+	for button in ["jump", "interact", "chat"]:
 		var click := AudioStreamPlayer.new()
 		click.stream = load("res://assets/sfx/button_interact.ogg")
 		click.volume_db = -8.0
@@ -86,6 +87,7 @@ func _ready() -> void:
 
 	_add_button("jump", Vector2(-110, -120), 62.0, "Jump", KEY_SPACE)
 	_add_button("interact", Vector2(-245, -72), 46.0, "Interact", KEY_NONE)
+	_add_button("chat", Vector2(-360, -72), 38.0, "Chat", KEY_NONE)
 	_add_button("item", Vector2(-250, -190), 46.0, "", KEY_NONE)
 	_add_button("put", Vector2(-110, -270), 48.0, "Put\ndown", KEY_TAB)
 	_add_button("pause", Vector2(48, 108), 28.0, "II", KEY_ESCAPE, true)
@@ -111,7 +113,8 @@ func _button_center(b: Dictionary) -> Vector2:
 func _blocked() -> bool:
 	# (a menu is open: the controls step aside so its buttons can be tapped)
 	return (shop != null and shop._open) or (inventory_ui != null and inventory_ui._open) \
-		or (pause_menu != null and pause_menu._open) or get_tree().paused
+		or (pause_menu != null and pause_menu._open) or get_tree().paused \
+		or (chat_ui != null and chat_ui.is_open())
 
 
 # ---------------------------------------------------------------------------
@@ -222,6 +225,9 @@ func _press_button(i: int, finger: int) -> void:
 	elif b["name"] == "interact":
 		if world:
 			world.interact()
+	elif b["name"] == "chat":
+		if world:
+			world.open_chat()
 	elif b["name"] == "item":
 		match _item_mode():
 			"beam":
@@ -307,6 +313,8 @@ func _process(delta: float) -> void:
 				b["label"] = "Interact" if what == "" else what
 			"jump":
 				show = player.carrying == null
+			"chat":
+				show = world != null and world.chat_target() != ""
 		if not show and b["finger"] >= 0:
 			_release_button(_buttons.find(b))
 		b["visible"] = show

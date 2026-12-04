@@ -1,0 +1,217 @@
+extends Node
+# The characters' "brain": the Qwen 2.5 0.5B model the user put in the repo's Releases (tag Llm).
+# It's 398 MB, too big for git, so the game downloads it once (after you tap Download in the chat
+# window) into the phone's own storage (user://), loads it onto the GPU (qwen_gpu.gd) the first
+# time you chat, and keeps a separate conversation with each character (npc_personas.gd).
+
+signal changed      # state / progress changed (the chat window redraws)
+
+const QwenGPU := preload("res://scripts/llm/qwen_gpu.gd")
+const Personas := preload("res://scripts/llm/npc_personas.gd")
+const Tokenizer := preload("res://scripts/llm/qwen_tokenizer.gd")
+
+var model_url := "https://github.com/linkgriffin51-netizen/Roblox-game-1/releases/download/Llm/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf"
+const MODEL_SIZE := 397808192
+const MODEL_PATH := "user://qwen2.5-0.5b-instruct-q4_k_m.gguf"
+const MAX_REPLY := 72        # words (tokens) per answer at most
+const KEEP_TURNS := 6        # how many earlier exchanges each character remembers
+
+# missing -> downloading -> downloaded -> loading -> ready; failed (message says why)
+var state := "missing"
+var progress := 0.0
+var message := ""
+var day_night: Node          # (for "it is night")
+var warm_up := true          # (tests switch off the early read of the buddy's instructions)
+var engine: Node
+
+var _http: HTTPRequest
+var _histories := {}         # character id -> [[question, reply ids], ...]
+var _prefix_cache := {}      # character id + time of day -> ids of the system part + examples
+var _asking := ""
+var _question := ""
+var _reply := PackedInt32Array()
+var _decoder
+var _on_piece: Callable
+var _on_done: Callable
+
+
+func _ready() -> void:
+	if _model_ok():
+		state = "downloaded"
+
+
+func _model_ok() -> bool:
+	var f := FileAccess.open(MODEL_PATH, FileAccess.READ)
+	return f != null and f.get_length() == MODEL_SIZE
+
+
+func busy() -> bool:
+	return _asking != ""
+
+
+# ------------------------------------------------------------------ download + load
+
+func download() -> void:
+	if state != "missing" and state != "failed":
+		return
+	if _model_ok():
+		state = "downloaded"
+		changed.emit()
+		return
+	_http = HTTPRequest.new()
+	_http.use_threads = true
+	_http.download_file = MODEL_PATH + ".part"
+	_http.download_chunk_size = 1 << 20
+	_http.timeout = 0.0
+	_http.request_completed.connect(_on_downloaded)
+	add_child(_http)
+	var err := _http.request(model_url)
+	if err != OK:
+		_fail("couldn't start the download (%s)" % error_string(err))
+		return
+	state = "downloading"
+	progress = 0.0
+	changed.emit()
+
+
+func _on_downloaded(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
+	_http.queue_free()
+	_http = null
+	var part := MODEL_PATH + ".part"
+	var f := FileAccess.open(part, FileAccess.READ)
+	var size := f.get_length() if f else 0
+	f = null
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200 or size != MODEL_SIZE:
+		DirAccess.remove_absolute(part)
+		_fail("download didn't finish (%s, %d) - check the internet and try again" % [result, code])
+		return
+	DirAccess.remove_absolute(MODEL_PATH)
+	DirAccess.rename_absolute(part, MODEL_PATH)
+	state = "downloaded"
+	changed.emit()
+	load_model()
+
+
+func load_model() -> void:
+	if state != "downloaded":
+		return
+	state = "loading"
+	progress = 0.0
+	changed.emit()
+	engine = QwenGPU.new()
+	engine.name = "Qwen"
+	add_child(engine)
+	engine.load_progress.connect(func(f: float) -> void:
+		progress = f
+		changed.emit())
+	engine.load_failed.connect(func(why: String) -> void: _fail(why))
+	engine.loaded.connect(_on_loaded)
+	engine.token_ready.connect(_on_token)
+	engine.load_model(MODEL_PATH)
+
+
+func _on_loaded() -> void:
+	state = "ready"
+	changed.emit()
+	# Read the buddy's instructions right away (most chats start with him), so the first answer
+	# comes sooner. The other characters share the world facts at the start, already read then.
+	if warm_up:
+		engine.run(_prompt_prefix("buddy"))
+
+
+func _fail(why: String) -> void:
+	state = "failed"
+	message = why
+	changed.emit()
+
+
+func _process(_delta: float) -> void:
+	if state == "downloading" and _http:
+		progress = float(_http.get_downloaded_bytes()) / MODEL_SIZE
+		changed.emit()
+
+
+# ------------------------------------------------------------------ chatting
+
+# Ask character `id` something. on_piece(text) gets the answer a few letters at a time,
+# on_done(id, whole answer) at the end.
+func ask(id: String, question: String, on_piece: Callable, on_done: Callable) -> bool:
+	if state != "ready" or busy():
+		return false
+	_asking = id
+	_question = question
+	_reply = PackedInt32Array()
+	_decoder = Tokenizer.Decoder.new(engine.tokenizer)
+	_on_piece = on_piece
+	_on_done = on_done
+	engine.run(_prompt(id, question))
+	return true
+
+
+# Forget what a character was told (not used by the game yet, handy for testing).
+func forget(id: String) -> void:
+	_histories.erase(id)
+
+
+func _now() -> String:
+	if day_night and float(day_night.get("night_amount")) > 0.5:
+		return "It is night time and the stars are out."
+	return "It is a sunny day."
+
+
+func _encode(text: String) -> PackedInt32Array:
+	return engine.tokenizer.encode(text)
+
+
+# The system message and the example chat of a character (the same every time).
+func _prompt_prefix(id: String) -> PackedInt32Array:
+	var now := _now()
+	var key := id + "|" + now
+	if not _prefix_cache.has(key):
+		var text := "<|im_start|>system\n" + Personas.system_prompt(id, now) + "<|im_end|>\n"
+		for ex in Personas.examples(id):
+			text += "<|im_start|>user\n" + ex[0] + "<|im_end|>\n<|im_start|>assistant\n" + ex[1] + "<|im_end|>\n"
+		_prefix_cache[key] = _encode(text)
+	return _prefix_cache[key]
+
+
+func _prompt(id: String, question: String) -> PackedInt32Array:
+	var prefix := _prompt_prefix(id)
+	var history: Array = _histories.get(id, [])
+	var question_ids := _encode("<|im_start|>user\n" + question + "<|im_end|>\n<|im_start|>assistant\n")
+	while true:
+		var ids := PackedInt32Array(prefix)
+		for turn in history:
+			ids.append_array(_encode("<|im_start|>user\n" + turn[0] + "<|im_end|>\n<|im_start|>assistant\n"))
+			ids.append_array(turn[1])
+			ids.append(Tokenizer.IM_END)
+			ids.append_array(_encode("\n"))
+		ids.append_array(question_ids)
+		if ids.size() + MAX_REPLY + 4 <= QwenGPU.MAXPOS or history.is_empty():
+			return ids
+		history = history.slice(1)    # too long to remember it all: forget the oldest exchange
+	return PackedInt32Array()
+
+
+func _on_token(id: int) -> void:
+	if _asking == "":
+		return
+	var stop: bool = id == Tokenizer.IM_END or id == Tokenizer.END_OF_TEXT or _reply.size() >= MAX_REPLY \
+			or engine.position() >= QwenGPU.MAXPOS - 1
+	if not stop:
+		_reply.append(id)
+		var piece: String = _decoder.push(id)
+		if piece != "":
+			_on_piece.call(piece)
+		engine.feed_next(id)
+		return
+	engine.stop()
+	var tail: String = _decoder.flush()
+	if tail != "":
+		_on_piece.call(tail)
+	var history: Array = _histories.get(_asking, [])
+	history.append([_question, _reply])
+	_histories[_asking] = history.slice(maxi(0, history.size() - KEEP_TURNS))
+	var who := _asking
+	_asking = ""
+	_on_done.call(who, _decoder.text + tail)
