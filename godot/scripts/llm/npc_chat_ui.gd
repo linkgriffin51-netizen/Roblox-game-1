@@ -17,11 +17,14 @@ const NAME_COLORS := {
 var brain: Node                # npc_chat.gd
 var player: Node
 var sfx: Node
+var keep_playing: Array = []   # nodes that go on while the game is paused for the chat (music, ui sound)
+var hide_while_open: Array = [] # layers hidden while it's open (the touch buttons: paused, they can't hide themselves)
 
 var _open := false
 var _id := ""
 var _who: Node                 # the character (customers hop when they answer)
 var _locked_player := false
+var _paused_game := false
 var _root: Control
 var _panel: ColorRect
 var _title: Label
@@ -40,6 +43,7 @@ var _got_piece := false
 
 func _ready() -> void:
 	layer = 18
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -115,10 +119,22 @@ func open(id: String, who: Node = null) -> void:
 	if player and not player.input_locked:
 		player.input_locked = true
 		_locked_player = true
+	# The whole game stands still while you chat, so the phone keyboard's keys (and stray taps)
+	# can't jump, open the shop, swing the racket... Only this window (and the music) keeps going.
+	if not get_tree().paused:
+		get_tree().paused = true
+		_paused_game = true
+		for n in keep_playing:
+			if is_instance_valid(n):
+				n.process_mode = Node.PROCESS_MODE_ALWAYS
+	for n in hide_while_open:
+		if is_instance_valid(n):
+			n.visible = false
 	if sfx:
 		sfx.click()
 	if brain.state == "downloaded":
 		brain.load_model()
+	brain.set_active(true, id)
 	_refresh()
 	_panel.pivot_offset = PANEL / 2.0
 	_panel.scale = Vector2(0.9, 0.9)
@@ -132,6 +148,16 @@ func close() -> void:
 	_root.visible = false
 	_text_box.release_focus()
 	DisplayServer.virtual_keyboard_hide()
+	brain.set_active(false)
+	if _paused_game:
+		for n in keep_playing:
+			if is_instance_valid(n):
+				n.process_mode = Node.PROCESS_MODE_INHERIT
+		get_tree().paused = false
+	_paused_game = false
+	for n in hide_while_open:
+		if is_instance_valid(n):
+			n.visible = true
 	if _locked_player and player:
 		player.input_locked = false
 	_locked_player = false
@@ -156,6 +182,8 @@ func _refresh() -> void:
 		return
 	var state: String = brain.state
 	var is_ready := state == "ready"
+	if is_ready:
+		brain.warm(_id)
 	_text_box.visible = is_ready
 	_send_glass.visible = is_ready
 	_download_glass.visible = state == "missing" or state == "failed"
@@ -210,8 +238,10 @@ func _on_piece(piece: String, id: String) -> void:
 			_type_sound.play()
 
 
-func _on_done(id: String, _answer: String) -> void:
+func _on_done(id: String, answer: String) -> void:
 	_got_piece = false
+	if answer.strip_edges() == "":
+		_logs[id] = _logs.get(id, "") + "..."      # (the window was closed before they said anything)
 	if _who and is_instance_valid(_who) and _who.has_method("cheer") and _id == id:
 		_who.cheer()
 	_refresh()

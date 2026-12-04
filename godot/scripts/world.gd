@@ -194,6 +194,7 @@ func _on_menu_finished() -> void:
 	chat_ui.brain = npc_chat
 	chat_ui.player = _player
 	chat_ui.sfx = _sfx
+	chat_ui.keep_playing = [_music, _music_night, _town_music, _sfx]
 	add_child(chat_ui)
 	npc_chat.auto_start()   # (downloads the model the first time, loads it every time)
 	# On a touchscreen (iPhone / iPad): a joystick, buttons, drag to look, tap to click.
@@ -207,6 +208,7 @@ func _on_menu_finished() -> void:
 		touch.inventory_ui = inventory_ui
 		touch.pause_menu = pause_menu
 		touch.chat_ui = chat_ui
+		chat_ui.hide_while_open.append(touch)
 		touch.world = self
 		touch.name = "TouchControls"
 		add_child(touch)

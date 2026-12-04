@@ -108,6 +108,8 @@ func _can_open() -> bool:
 		return false
 	if world and world.get("_travelling"):
 		return false
+	if world and world.get("chat_ui") and world.chat_ui.is_open():
+		return false
 	return true
 
 

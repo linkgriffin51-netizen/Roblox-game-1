@@ -2,6 +2,8 @@ extends Node
 # The characters' "brain": the Qwen 2.5 0.5B model the user put in the repo's Releases (tag Llm).
 # It's 398 MB, too big for git, so the game downloads it once, by itself when the game starts
 # (auto_start), into the phone's own storage (user://), loads it onto the GPU (qwen_gpu.gd), and keeps a separate conversation with each character (npc_personas.gd).
+# The model only WORKS while the chat window is open (set_active): running it costs the phone's
+# GPU a lot, so it never runs in the background while you play.
 
 signal changed      # state / progress changed (the chat window redraws)
 
@@ -20,8 +22,10 @@ var state := "missing"
 var progress := 0.0
 var message := ""
 var day_night: Node          # (for "it is night")
-var warm_up := true          # (tests switch off the early read of the buddy's instructions)
+var warm_up := true          # (tests switch off the early read of a character's instructions)
 var engine: Node
+var _active := false         # the chat window is open: the model may work
+var _in_memory := ""         # whose instructions the model last read
 
 var _http: HTTPRequest
 var _histories := {}         # character id -> [[question, reply ids], ...]
@@ -35,6 +39,7 @@ var _on_done: Callable
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS    # (the game is paused while the chat window is open)
 	if _model_ok():
 		state = "downloaded"
 
@@ -108,6 +113,7 @@ func load_model() -> void:
 	changed.emit()
 	engine = QwenGPU.new()
 	engine.name = "Qwen"
+	engine.running = _active
 	add_child(engine)
 	engine.load_progress.connect(func(f: float) -> void:
 		progress = f
@@ -121,10 +127,27 @@ func load_model() -> void:
 func _on_loaded() -> void:
 	state = "ready"
 	changed.emit()
-	# Read the buddy's instructions right away (most chats start with him), so the first answer
-	# comes sooner. The other characters share the world facts at the start, already read then.
-	if warm_up:
-		engine.run(_prompt_prefix("buddy"))
+
+
+# The chat window opened (true) or closed (false). Closed: the model stops working (an answer
+# being written is cut off where it is).
+func set_active(on: bool, id := "") -> void:
+	_active = on
+	if not on and busy():
+		engine.stop()
+		_finish()
+	if engine:
+		engine.running = on
+	if on and id != "":
+		warm(id)
+
+
+# Start reading a character's instructions while the player is still typing, so the answer
+# comes sooner. (The world facts at the start are shared, so they're read only once.)
+func warm(id: String) -> void:
+	if warm_up and state == "ready" and not busy() and _in_memory != id:
+		_in_memory = id
+		engine.run(_prompt_prefix(id))
 
 
 func _fail(why: String) -> void:
@@ -152,6 +175,7 @@ func ask(id: String, question: String, on_piece: Callable, on_done: Callable) ->
 	_decoder = Tokenizer.Decoder.new(engine.tokenizer)
 	_on_piece = on_piece
 	_on_done = on_done
+	_in_memory = id
 	engine.run(_prompt(id, question))
 	return true
 
@@ -214,11 +238,16 @@ func _on_token(id: int) -> void:
 		engine.feed_next(id)
 		return
 	engine.stop()
+	_finish()
+
+
+func _finish() -> void:
 	var tail: String = _decoder.flush()
 	if tail != "":
 		_on_piece.call(tail)
 	var history: Array = _histories.get(_asking, [])
-	history.append([_question, _reply])
+	if not _reply.is_empty():
+		history.append([_question, _reply])
 	_histories[_asking] = history.slice(maxi(0, history.size() - KEEP_TURNS))
 	var who := _asking
 	_asking = ""

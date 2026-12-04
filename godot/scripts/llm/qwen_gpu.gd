@@ -2,13 +2,17 @@ extends Node
 # Runs the Qwen 2.5 0.5B language model on the GPU with ordinary 2D fragment shaders (only plain
 # drawing shaders, so it works on the Compatibility renderer and in Xogot).
 #
-# How: one big off-screen SubViewport picture (4096 x 2128, RGBA8, never cleared) is the model's
+# How: a small off-screen SubViewport picture (1024 x 211, RGBA8, ~0.9 MB) is the model's working
 # memory. Every number is one pixel holding the 4 bytes of a 32-bit float. Each step of the model
 # is a ColorRect drawn over the pixels it produces, with a shader that reads earlier results from
 # the back buffer; a BackBufferCopy right after it makes those results readable by the next step.
-# One render of the picture = one word through all 24 layers. The KV cache (what the model
-# remembers of earlier words) is the top 2048 rows and stays between renders, so a conversation
-# that starts the same way as the last one only pays for the new words.
+# (Kept small on purpose: a phone GPU saves and reloads the whole picture at every one of those
+# ~280 copies per word.) One render = one word through all 24 layers per chain.
+# The KV cache (what the model remembers of earlier words) is a SECOND picture (`_kv`, 3072 x
+# 2048, never cleared) that is drawn once per frame, after the working picture: each chain leaves
+# its word's keys/values in 6 rows of the working picture and a copy pass moves them into the KV
+# picture at the word's position. So a conversation that starts the same way as the last one only
+# pays for the new words.
 # The weights are the model file's raw bytes uploaded as RGBA8 textures; the shaders decode the
 # quantised formats (Q8_0, Q5_0, Q4_K, Q6_K) themselves.
 
@@ -25,24 +29,31 @@ const D := 896
 const FF := 4864
 const LAYERS := 24
 const VOCAB := 151936
-const TEX_W := 4096
+const TEX_W := 4096                  # weight textures
+const LW := 1024                     # working picture width (long vectors wrap)
 const CHUNK := 65536                 # embedding rows per texture
+const KV_W := 3072                   # KV picture: 12 layers x (128 keys + 128 values) per band
+const KV_H := 2048                   # 2 bands of MAXPOS rows
 
-# Rows of the picture.
-const X_ROW := 2048        # residual stream
-const XN_ROW := 2049       # normed
-const Q_ROW := 2050
-const ATT_ROW := 2051
-const H_ROW := 2052        # 2 rows: feed-forward hidden
-const SC_ROW := 2056       # 14 rows: attention scores
-const LOGIT_ROW := 2072    # 38 rows
-const R1_ROW := 2112
-const R2_ROW := 2113
-const R3_ROW := 2114
-const S1_ROW := 2116       # value row + index row
-const S2_ROW := 2118
-const S3_ROW := 2120
-const HEIGHT := 2128
+# Rows of the working picture.
+const X_ROW := 0           # residual stream
+const XN_ROW := 1          # normed
+const Q_ROW := 2
+const ATT_ROW := 3
+const H_ROW := 4           # 5 rows: feed-forward hidden
+const SC_ROW := 9          # 14 rows: attention scores
+const KVNEW_ROW := 23      # 6 rows per chain: this frame's keys/values
+const LOGIT_ROW := 47      # 149 rows
+const R1_ROW := 196        # 3 rows
+const R2_ROW := 199
+const R3_ROW := 200
+const S1V_ROW := 201       # 3 rows of values, then 3 of word numbers
+const S1I_ROW := 204
+const S2V_ROW := 207
+const S2I_ROW := 208
+const S3V_ROW := 209
+const S3I_ROW := 210       # chosen word, step, magic (what the CPU reads)
+const HEIGHT := 211
 
 const GROUP := 64
 const R1_N := (VOCAB + GROUP - 1) / GROUP      # 2374
@@ -58,8 +69,12 @@ var penalty := 1.15
 var tokenizer
 var is_loaded := false
 var busy := false
+var running := true               # false: hold still (the chat window is closed), carry on later
 
 var _vp: SubViewport
+var _kv: SubViewport
+var _kv_mats: Array = []          # COPIES x 2 bands of copy passes
+var _kv_rects: Array = []
 var _rb: SubViewport
 var _rb_mat: ShaderMaterial
 var _emb_tex: Array = []
@@ -78,7 +93,9 @@ var _queue: Array = []             # [token, sample]
 var _waiting := -1
 var _step := 0
 var _recent := PackedInt32Array()
-var _flip_row := -1
+var _flip := false                # other viewports' pictures read upside down (found at load)
+var _calibrating := false
+var _attn_mats: Array = []        # every scores/attn material (base_pos, flip)
 
 
 # ---------------------------------------------------------------- loading
@@ -136,9 +153,17 @@ func load_model(path: String) -> void:
 	f.seek(on.offset)
 	_head_tex = _texture(f.get_buffer(on.size))
 	_build()
-	load_progress.emit(1.0)
-	is_loaded = true
-	loaded.emit()
+	# One render of just the word-picking passes, to see which way up the picture reads back.
+	_calibrating = true
+	for k in COPIES:
+		_chains[k].node.visible = false
+	_head.visible = true
+	_step = 1
+	_waiting = 1
+	for m in _reduce_mats:
+		m.set_shader_parameter("step", _step)
+	_rb.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _texture(bytes: PackedByteArray) -> ImageTexture:
@@ -173,46 +198,51 @@ func _pass(parent: Node, rect: Rect2, mat: ShaderMaterial) -> Array:
 	return [r, c]
 
 
-# Rectangles covering n numbers laid out 4096 to a row from `row` (+ `first` numbers in).
+# Rectangles covering n numbers laid out LW to a row from `row` (+ `first` numbers in).
 func _lin(row: int, first: int, n: int) -> Array:
 	var out := []
 	var i := first
 	var end := first + n
 	while i < end:
-		var x := i % TEX_W
-		var y := row + i / TEX_W
-		var w := mini(TEX_W - x, end - i)
-		if x == 0 and end - i >= TEX_W:
-			var full := (end - i) / TEX_W
-			out.append(Rect2(0, y, TEX_W, full))
-			i += full * TEX_W
+		var x := i % LW
+		var y := row + i / LW
+		var w := mini(LW - x, end - i)
+		if x == 0 and end - i >= LW:
+			var full := (end - i) / LW
+			out.append(Rect2(0, y, LW, full))
+			i += full * LW
 		else:
 			out.append(Rect2(x, y, w, 1))
 			i += w
 	return out
 
 
+func _viewport(size: Vector2i) -> SubViewport:
+	var v := SubViewport.new()
+	v.size = size
+	v.transparent_bg = true
+	v.disable_3d = true
+	v.gui_disable_input = true
+	v.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
+	v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	return v
+
+
 func _build() -> void:
-	_vp = SubViewport.new()
-	_vp.size = Vector2i(TEX_W, HEIGHT)
-	_vp.transparent_bg = true
-	_vp.disable_3d = true
-	_vp.gui_disable_input = true
-	_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
-	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	add_child(_vp)
+	# Nesting sets the drawing order within a frame (children first): working picture, then the
+	# KV picture (copies this frame's keys/values in), then the tiny readback picture.
+	_rb = _viewport(Vector2i(6, 1))
+	add_child(_rb)
+	_kv = _viewport(Vector2i(KV_W, KV_H))
+	_rb.add_child(_kv)
+	_vp = _viewport(Vector2i(LW, HEIGHT))
+	_kv.add_child(_vp)
 	var root := Node2D.new()
 	_vp.add_child(root)
-	# A full copy of the picture into the back buffer comes first, so the KV cache is readable
-	# even if the back buffer didn't keep it from the last render.
-	var all := BackBufferCopy.new()
-	all.copy_mode = BackBufferCopy.COPY_MODE_RECT
-	all.rect = Rect2(0, 0, TEX_W, HEIGHT)
-	root.add_child(all)
 	# COPIES chains, each takes one word through all 24 layers; when the phone keeps up, several
 	# words are read per frame (one chain each, one after another in the same render).
 	for k in COPIES:
-		_chains.append(_build_chain(root))
+		_chains.append(_build_chain(root, k))
 	# The head: final norm, logits, picking the next word.
 	_head = Node2D.new()
 	root.add_child(_head)
@@ -222,36 +252,47 @@ func _build() -> void:
 		for rect in _lin(LOGIT_ROW, c * CHUNK, mini(CHUNK, VOCAB - c * CHUNK)):
 			_pass(_head, rect, m)
 	var common := {"logit_row": LOGIT_ROW, "group": GROUP, "last_word": Tokenizer.IM_END, "max_x": 0, "max_y": R3_ROW}
+	# [mode, in values, in word numbers, n in, out values, out word numbers (-1: none), n out]
 	var steps := [
-		[0, 0, VOCAB, R1_ROW, R1_N, 1],
-		[1, R1_ROW, R1_N, R2_ROW, R2_N, 1],
-		[1, R2_ROW, R2_N, R3_ROW, 1, 1],
-		[2, 0, VOCAB, S1_ROW, R1_N, 2],
-		[3, S1_ROW, R1_N, S2_ROW, R2_N, 2],
-		[3, S2_ROW, R2_N, S3_ROW, 3, 2],
+		[0, 0, 0, VOCAB, R1_ROW, -1, R1_N],
+		[1, R1_ROW, 0, R1_N, R2_ROW, -1, R2_N],
+		[1, R2_ROW, 0, R2_N, R3_ROW, -1, 1],
+		[2, 0, 0, VOCAB, S1V_ROW, S1I_ROW, R1_N],
+		[3, S1V_ROW, S1I_ROW, R1_N, S2V_ROW, S2I_ROW, R2_N],
+		[3, S2V_ROW, S2I_ROW, R2_N, S3V_ROW, S3I_ROW, 3],
 	]
 	for s in steps:
 		var p := common.duplicate()
-		p.merge({"mode": s[0], "in_row": s[1], "n_in": s[2], "out_row": s[3], "stamp": s[3] == S3_ROW})
+		p.merge({"mode": s[0], "in_row": s[1], "in_idx_row": s[2], "n_in": s[3], "out_row": s[4],
+				"out_idx_row": s[5], "stamp": s[4] == S3V_ROW})
 		var m := _mat("reduce", p)
 		_reduce_mats.append(m)
-		_pass(_head, Rect2(0, s[3], s[4], s[5]), m)
-	# The tiny picture the CPU reads the chosen word from.
-	_rb = SubViewport.new()
-	_rb.size = Vector2i(6, 1)
-	_rb.transparent_bg = true
-	_rb.disable_3d = true
-	_rb.gui_disable_input = true
-	_rb.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	add_child(_rb)
-	_rb_mat = _mat("readback", {"src": _vp.get_texture(), "row_a": S3_ROW + 1, "row_b": HEIGHT - 1 - (S3_ROW + 1)})
+		for rect in _lin(s[4], 0, s[6]):
+			_pass(_head, rect, m)
+		if s[5] >= 0:
+			for rect in _lin(s[5], 0, s[6]):
+				_pass(_head, rect, m)
+	# The KV picture: per chain and band, one row copied in from the working picture.
+	for k in COPIES:
+		for band in 2:
+			var m := _mat("kvcopy", {"src": _vp.get_texture(), "src_row": KVNEW_ROW + k * 6, "band": band,
+					"src_h": HEIGHT})
+			var r := ColorRect.new()
+			r.size = Vector2(KV_W, 1)
+			r.material = m
+			r.visible = false
+			_kv.add_child(r)
+			_kv_mats.append(m)
+			_kv_rects.append(r)
+	# The tiny picture the CPU reads the chosen word from (both ways up; the magic number says which).
+	_rb_mat = _mat("readback", {"src": _vp.get_texture(), "row_a": S3I_ROW, "row_b": HEIGHT - 1 - S3I_ROW})
 	var r := ColorRect.new()
 	r.size = Vector2(6, 1)
 	r.material = _rb_mat
 	_rb.add_child(r)
 
 
-func _build_chain(root: Node) -> Dictionary:
+func _build_chain(root: Node, chain_index: int) -> Dictionary:
 	var node := Node2D.new()
 	root.add_child(node)
 	var chain := {"node": node, "layers": []}
@@ -264,22 +305,26 @@ func _build_chain(root: Node) -> Dictionary:
 		var tex: ImageTexture = _layer_tex[l]
 		var kx := (l % 12) * 256
 		var ky0 := (l / 12) * MAXPOS
-		var e := {"kx": kx, "ky0": ky0}
+		var e := {}
 		_pass(g, Rect2(0, XN_ROW, D, 1), _mat("norm", {"wt": tex, "in_row": X_ROW, "w_off": t["attn_norm.weight"][0]}))
 		var qkv := []
 		for part in 3:
 			var wn: String = ["attn_q.weight", "attn_k.weight", "attn_v.weight"][part]
 			var bn: String = ["attn_q.bias", "attn_k.bias", "attn_v.bias"][part]
-			var x0: int = [0, kx, kx + 128][part]
+			# k and v go to this chain's rows of new keys/values: layer l at number l * 256 (+128 for v).
+			var x0: int = [0, (l % 4) * 256, (l % 4) * 256 + 128][part]
 			var m := _mat("qkv", {"wt": tex, "part": part, "x0": x0, "in_row": XN_ROW, "type": t[wn][1],
 					"w_off": t[wn][0], "b_off": t[bn][0]})
-			var rect := Rect2(0, Q_ROW, D, 1) if part == 0 else Rect2(x0, ky0, 128, 1)
+			var rect := Rect2(0, Q_ROW, D, 1) if part == 0 else Rect2(x0, KVNEW_ROW + chain_index * 6 + l / 4, 128, 1)
 			qkv.append([m] + _pass(g, rect, m))
 		e.qkv = qkv
-		e.scores_mat = _mat("scores", {"q_row": Q_ROW, "sc_row": SC_ROW, "kx": kx, "ky0": ky0})
+		var kv := {"kvt": _kv.get_texture(), "kv_h": KV_H, "new_row": KVNEW_ROW, "layer": l, "kx": kx, "ky0": ky0}
+		e.scores_mat = _mat("scores", kv.merged({"q_row": Q_ROW, "sc_row": SC_ROW}))
 		e.scores = _pass(g, Rect2(0, SC_ROW, 1, 14), e.scores_mat)
-		e.attn_mat = _mat("attn", {"sc_row": SC_ROW, "vx": kx + 128, "ky0": ky0, "npos": 1})
+		e.attn_mat = _mat("attn", kv.merged({"sc_row": SC_ROW, "npos": 1}))
 		_pass(g, Rect2(0, ATT_ROW, D, 1), e.attn_mat)
+		_attn_mats.append(e.scores_mat)
+		_attn_mats.append(e.attn_mat)
 		_pass(g, Rect2(0, X_ROW, D, 1), _mat("matres", {"wt": tex, "in_row": ATT_ROW, "n_in": D, "res_row": X_ROW,
 				"type": t["attn_output.weight"][1], "w_off": t["attn_output.weight"][0]}))
 		_pass(g, Rect2(0, XN_ROW, D, 1), _mat("norm", {"wt": tex, "in_row": X_ROW, "w_off": t["ffn_norm.weight"][0]}))
@@ -330,18 +375,23 @@ func stop() -> void:
 
 
 func _process(delta: float) -> void:
-	if not is_loaded:
+	if _vp == null:
 		return
+	for r in _kv_rects:
+		r.visible = false
 	if _waiting >= 0:
 		var got := _read_result()
 		if got[0] != _waiting:
 			return
 		_waiting = -1
 		_rb.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		if _calibrating:
+			_finish_calibration(got[2])
+			return
 		if _queue.is_empty():
 			busy = false
 		token_ready.emit(got[1])
-	if _queue.is_empty() or _cached.size() >= MAXPOS:
+	if not running or _calibrating or _queue.is_empty() or _cached.size() >= MAXPOS:
 		return
 	# Reading a long prompt: more words per frame while the game stays smooth, fewer if not.
 	if delta < 1.0 / 50.0:
@@ -350,10 +400,17 @@ func _process(delta: float) -> void:
 		_per_frame = maxf(_per_frame - 1.0, 1.0)
 	var n := 0
 	var sample := false
+	var base := _cached.size()
+	for m in _attn_mats:
+		m.set_shader_parameter("base_pos", base)
 	var limit := force_per_frame if force_per_frame > 0 else int(_per_frame)
 	while n < limit and not _queue.is_empty() and _cached.size() < MAXPOS:
 		var e: Array = _queue.pop_front()
 		_configure(_chains[n], e[0], _cached.size())
+		for band in 2:
+			var r: ColorRect = _kv_rects[n * 2 + band]
+			r.position = Vector2(0, band * MAXPOS + _cached.size())
+			r.visible = true
 		_cached.append(e[0])
 		n += 1
 		if e[1]:
@@ -377,6 +434,19 @@ func _process(delta: float) -> void:
 		_waiting = _step
 		_rb.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_kv.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _finish_calibration(flipped: bool) -> void:
+	_calibrating = false
+	_flip = flipped
+	for m in _attn_mats:
+		m.set_shader_parameter("kv_flip", _flip)
+	for m in _kv_mats:
+		m.set_shader_parameter("flip", _flip)
+	_step = 1
+	is_loaded = true
+	loaded.emit()
 
 
 # One chain reads one word at position `pos`.
@@ -389,28 +459,23 @@ func _configure(chain: Dictionary, token: int, pos: int) -> void:
 		var a := pos * pow(ROPE_BASE, -float(i) / 32.0)
 		rope.append(Vector2(cos(a), sin(a)))
 	for e in chain.layers:
-		for part in 3:
-			var q: Array = e.qkv[part]
-			q[0].set_shader_parameter("rope", rope)
-			if part > 0:
-				var y: int = e.ky0 + pos
-				q[1].position.y = y
-				q[2].rect = Rect2(q[1].position, q[1].size)
+		for part in 2:
+			e.qkv[part][0].set_shader_parameter("rope", rope)
 		e.scores[0].size = Vector2(pos + 1, 14)
 		e.scores[1].rect = Rect2(0, SC_ROW, pos + 1, 14)
 		e.attn_mat.set_shader_parameter("npos", pos + 1)
 
 
-# [step, token] from the tiny picture, or [-1, 0] while it isn't there yet.
+# [step, token, upside down] from the tiny picture, or [-1, 0, false] while it isn't there yet.
 func _read_result() -> Array:
 	var img := _rb.get_texture().get_image()
 	if img == null or img.is_empty():
-		return [-1, 0]
+		return [-1, 0, false]
 	var b := img.get_data()
 	if img.get_format() != Image.FORMAT_RGBA8 or b.size() < 24:
 		img.convert(Image.FORMAT_RGBA8)
 		b = img.get_data()
 	for base in [0, 12]:
 		if is_equal_approx(b.decode_float(base + 8), 12345.0):
-			return [int(b.decode_float(base + 4)), int(b.decode_float(base))]
-	return [-1, 0]
+			return [int(b.decode_float(base + 4)), int(b.decode_float(base)), base == 12]
+	return [-1, 0, false]

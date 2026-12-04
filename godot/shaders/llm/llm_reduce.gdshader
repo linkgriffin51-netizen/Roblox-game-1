@@ -9,6 +9,8 @@ uniform int in_row = 0;
 uniform int n_in = 0;
 uniform int group = 64;
 uniform int out_row = 0;
+uniform int out_idx_row = -1;     // (modes 2, 3: where the word numbers go)
+uniform int in_idx_row = 0;
 uniform int logit_row = 0;
 uniform int max_x = 0;
 uniform int max_y = 0;
@@ -46,8 +48,8 @@ float adj(int i) {
 
 void fragment() {
 	ivec2 p = ivec2(FRAGCOORD.xy);
-	int k = p.x;
-	bool index_row = p.y > out_row;
+	bool index_row = out_idx_row >= 0 && p.y >= out_idx_row;
+	int k = lindex(FRAGCOORD.xy, index_row ? out_idx_row : out_row);
 	if (stamp && index_row && k > 0) {
 		COLOR = pack_f(k == 1 ? float(step) : 12345.0);
 	} else if (mode == 0 || mode == 1) {
@@ -79,7 +81,7 @@ void fragment() {
 					}
 				} else {
 					s = lget(in_row, i);
-					idx = lget(in_row + 1, i);
+					idx = lget(in_idx_row, i);
 				}
 				if (s > best) {
 					best = s;

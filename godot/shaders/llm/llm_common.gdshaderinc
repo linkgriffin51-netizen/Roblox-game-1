@@ -2,6 +2,7 @@
 // Every number lives in ONE pixel of an 8-bit RGBA picture: the four bytes of a 32-bit float.
 // A pass reads what earlier passes drew from the back buffer (`scr`) and draws its own results.
 // Weights are the model file's raw bytes uploaded as RGBA8 textures 4096 texels wide (`wt`).
+// The working picture is 1024 wide; long vectors wrap onto the next row.
 
 uniform sampler2D scr : hint_screen_texture, filter_nearest;
 uniform sampler2D wt : filter_nearest;
@@ -20,14 +21,14 @@ float sget(int x, int y) {
 	return unpack_f(texelFetch(scr, ivec2(x, y), 0));
 }
 
-// A long vector laid out row after row, 4096 to a row, starting at `row`.
+// A long vector laid out row after row, 1024 to a row, starting at `row`.
 float lget(int row, int i) {
-	return sget(i & 4095, row + (i >> 12));
+	return sget(i & 1023, row + (i >> 10));
 }
 
 int lindex(vec2 frag, int row) {
 	ivec2 p = ivec2(frag);
-	return (p.y - row) * 4096 + p.x;
+	return (p.y - row) * 1024 + p.x;
 }
 
 // ---- reading the weight bytes ----
