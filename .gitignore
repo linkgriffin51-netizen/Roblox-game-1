@@ -13,3 +13,17 @@ godot/assets/Sofa_SofaTexture.jpg
 # Godot makes these on each device; a pushed copy blocks the phone's pull (see CLAUDE.md)
 godot/scripts/aero_palette.gd.uid
 godot/scripts/touch_controls.gd.uid
+
+# Every NEW script/shader: Godot makes its .uid on each device, so never push one.
+# (The .uid files that were already in git stay tracked; an ignore rule doesn't touch tracked files.)
+godot/scripts/**/*.uid
+godot/shaders/**/*.uid
+
+# Other things Godot / the editor leaves behind
+godot/**/*.tmp
+godot/**/*.TMP
+godot/.import/
+
+# Big model weights are downloaded when the game runs, NEVER committed (GitHub refuses files over 100 MB)
+*.gguf
+*.safetensors
